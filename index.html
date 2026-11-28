@@ -92,8 +92,8 @@
       </div>
       <div style="font-size:12px;color:#b8d7ec;font-weight:700">Takımını Seç:</div>
       <div class="teams">
-        <button class="btn team-blue active" data-team="blue">MAVİ TAKIM (ALT)</button>
-        <button class="btn team-pink" data-team="pink">PEMBE TAKIM (ÜST)</button>
+        <button class="btn team-blue active" data-team="blue">MAVİ TAKIM</button>
+        <button class="btn team-pink" data-team="pink">PEMBE TAKIM</button>
       </div>
       <div class="status" id="netStatus">Aynı oda koduna giren kişiyle eşleşir.</div>
     </div>
@@ -196,7 +196,7 @@
   });
 
   let mode = 'bot';
-  let myTeam = 'blue'; // 'blue' (bottom) or 'pink' (top)
+  let myTeam = 'blue'; // 'blue' or 'pink'
   let oppTeam = 'pink';
   let oppConnected = false;
   let running = false;
@@ -216,20 +216,24 @@
   const minPuckSpeed = 390;
   const maxPuckSpeed = 1480;
 
-  const pBot = { x: W * 0.5, y: botY - 125, vx: 0, vy: 0, prevX: W * 0.5, prevY: botY - 125, r: paddleR, color: '#29d8ff', glow: '#00b7ff' };
-  const pTop = { x: W * 0.5, y: topY + 125, vx: 0, vy: 0, prevX: W * 0.5, prevY: topY + 125, r: paddleR, color: '#ff3b7f', glow: '#ff1e56' };
-  const puck = { x: W * 0.5, y: midY, vx: 0, vy: 0, r: puckR, color: '#fff799', glow: '#ffd000', trail: [] };
+  // pBot is always the local player's paddle on bottom half; pTop is opponent/bot paddle on top half
+  const pBot = { x: W * 0.5, y: botY - 125, vx: 0, vy: 0, prevX: W * 0.5, prevY: botY - 125, r: paddleR, color: '#38e0ff' };
+  const pTop = { x: W * 0.5, y: topY + 125, vx: 0, vy: 0, prevX: W * 0.5, prevY: topY + 125, r: paddleR, color: '#ff4b7e' };
+  const puck = { x: W * 0.5, y: midY, vx: 0, vy: 0, r: puckR, trail: [] };
   const sparks = [];
+
+  function teamHex(t) {
+    return t === 'pink' ? '#ff4b7e' : '#38e0ff';
+  }
 
   function applyTeamColors() {
     if (mode === 'online') {
-      const botIsBlue = myTeam === 'blue';
-      pBot.color = botIsBlue ? '#38e0ff' : '#ff4b7e';
-      pTop.color = botIsBlue ? '#ff4b7e' : '#38e0ff';
-      lblBotEl.textContent = botIsBlue ? 'SEN (MAVİ)' : 'SEN (PEMBE)';
-      lblTopEl.textContent = oppConnected ? (botIsBlue ? 'RAKİP (PEMBE)' : 'RAKİP (MAVİ)') : 'RAKİP BEKLENİYOR';
-      lblBotEl.style.color = botIsBlue ? '#7ee6ff' : '#ff9bb5';
-      lblTopEl.style.color = botIsBlue ? '#ff9bb5' : '#7ee6ff';
+      pBot.color = teamHex(myTeam);
+      pTop.color = teamHex(oppTeam);
+      lblBotEl.textContent = 'SEN (' + (myTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ')';
+      lblTopEl.textContent = oppConnected ? ('RAKİP (' + (oppTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ')') : 'RAKİP BEKLENİYOR';
+      lblBotEl.style.color = myTeam === 'blue' ? '#7ee6ff' : '#ff9bb5';
+      lblTopEl.style.color = oppTeam === 'blue' ? '#7ee6ff' : '#ff9bb5';
     } else if (mode === 'local') {
       pBot.color = '#38e0ff';
       pTop.color = '#ff4b7e';
@@ -248,17 +252,17 @@
   }
 
   function addSparks(x, y, color, count = 6) {
-    if (sparks.length > 36) sparks.splice(0, sparks.length - 36);
-    const n = Math.min(count, 8);
+    if (sparks.length > 32) sparks.splice(0, sparks.length - 32);
+    const n = Math.min(count, 6);
     for (let i = 0; i < n; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 90 + Math.random() * 240;
+      const spd = 90 + Math.random() * 230;
       sparks.push({
         x, y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        life: 0.22 + Math.random() * 0.12,
-        maxLife: 0.34,
+        life: 0.22 + Math.random() * 0.1,
+        maxLife: 0.32,
         color
       });
     }
@@ -290,7 +294,7 @@
     pBot.x = pBot.prevX = W * 0.5; pBot.y = pBot.prevY = botY - 125; pBot.vx = 0; pBot.vy = 0;
     pTop.x = pTop.prevX = W * 0.5; pTop.y = pTop.prevY = topY + 125; pTop.vx = 0; pTop.vy = 0;
     resetPuck(true);
-    freezeTimer = 0.28;
+    freezeTimer = 0.25;
   }
 
   function updateScoreHUD() {
@@ -310,19 +314,11 @@
     }
   }
 
-  function getMyControlledPaddle() {
-    if (mode === 'online' && myTeam === 'pink') return pTop;
-    return pBot;
-  }
-
   canvas.addEventListener('pointerdown', (e) => {
     if (!running || freezeTimer > 0) return;
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     const pt = clientToArena(e.clientX, e.clientY);
-    let target = getMyControlledPaddle();
-    if (mode === 'local') {
-      target = pt.y < midY ? pTop : pBot;
-    }
+    const target = mode === 'local' && pt.y < midY ? pTop : pBot;
     pointers.set(e.pointerId, { target, x: pt.x, y: pt.y });
   });
 
@@ -375,7 +371,8 @@
     clampPaddle(pTop, true);
   }
 
-  let peer = null, conn = null, isHost = false, remoteState = null;
+  // PeerJS Online
+  let peer = null, conn = null, isHost = false;
 
   function setNetStatus(msg) {
     netStatusEl.textContent = msg;
@@ -442,7 +439,7 @@
     });
     pHost.on('error', (err) => {
       if (err.type === 'unavailable-id') {
-        pHost.destroy();
+        try { pHost.destroy(); } catch (_) {}
         const pClient = new Peer(undefined, { debug: 0 });
         pClient.on('open', () => {
           peer = pClient;
@@ -483,15 +480,22 @@
         applyTeamColors();
         setNetStatus('Rakip bağlı! Sen: ' + (myTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ' · Rakip: ' + (oppTeam === 'blue' ? 'MAVİ' : 'PEMBE'));
       } else if (data.type === 'paddle') {
+        // Opponent's bottom-relative paddle mirrored onto our top half
         pTop.x = W - data.x;
         pTop.y = (topY + botY) - data.y;
         pTop.vx = -data.vx;
         pTop.vy = -data.vy;
       } else if (data.type === 'sync') {
-        remoteState = data;
-        scoreBot = data.sTop;
-        scoreTop = data.sBot;
+        // Apply score, opponent paddle, and puck state WITHOUT touching pBot (local player's paddle)
+        scoreBot = data.sMy;
+        scoreTop = data.sOpp;
         updateScoreHUD();
+        pTop.x = W - data.oppX;
+        pTop.y = (topY + botY) - data.oppY;
+        puck.x = W - data.px;
+        puck.y = (topY + botY) - data.py;
+        puck.vx = -data.pvx;
+        puck.vy = -data.pvy;
         if (data.banner) showBanner(data.banner);
       } else if (data.type === 'start') {
         maxGoals = data.maxGoals || 7;
@@ -551,9 +555,106 @@
         puck.vy = (puck.vy / spd) * clampedSpd;
       }
 
-      addSparks(puck.x - nx * puck.r, puck.y - ny * puck.r, p.color, 7);
+      addSparks(puck.x - nx * puck.r, puck.y - ny * puck.r, p.color, 6);
       beep('hit', 240 + Math.min(420, clampedSpd * 0.25), 110, 0.06, 0.14, 'triangle', 75);
     }
+  }
+
+  function advancePuck(dt, allowGoals) {
+    const steps = 4;
+    const subDt = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      puck.x += puck.vx * subDt;
+      puck.y += puck.vy * subDt;
+
+      if (puck.x - puck.r < leftX) {
+        puck.x = leftX + puck.r;
+        puck.vx = Math.abs(puck.vx);
+        addSparks(leftX, puck.y, '#29d8ff', 4);
+        beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
+      } else if (puck.x + puck.r > rightX) {
+        puck.x = rightX - puck.r;
+        puck.vx = -Math.abs(puck.vx);
+        addSparks(rightX, puck.y, '#29d8ff', 4);
+        beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
+      }
+
+      const inGoalMouth = puck.x > goalLeft + puck.r * 0.3 && puck.x < goalRight - puck.r * 0.3;
+
+      if (puck.y - puck.r < topY) {
+        if (allowGoals && inGoalMouth) {
+          scoreBot++;
+          updateScoreHUD();
+          addSparks(puck.x, topY, '#29d8ff', 6);
+          beep('goal', 520, 880, 0.22, 0.16, 'triangle', 200);
+          const won = scoreBot >= maxGoals;
+          const msg = won ? 'KAZANDIN!' : 'GOL!';
+          showBanner(msg);
+          if (conn && conn.open) {
+            conn.send({ type: 'sync', sMy: scoreTop, sOpp: scoreBot, oppX: pBot.x, oppY: pBot.y, px: puck.x, py: puck.y, pvx: puck.vx, pvy: puck.vy, banner: msg });
+          }
+          if (won) {
+            running = false;
+            setTimeout(() => { menuEl.style.display = 'flex'; }, 1050);
+          } else {
+            resetPuck(false);
+            freezeTimer = 0.55;
+          }
+          return true;
+        } else {
+          puck.y = topY + puck.r;
+          puck.vy = Math.abs(puck.vy);
+          addSparks(puck.x, topY, '#ff3b7f', 4);
+          beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
+        }
+      }
+
+      if (puck.y + puck.r > botY) {
+        if (allowGoals && inGoalMouth) {
+          scoreTop++;
+          updateScoreHUD();
+          addSparks(puck.x, botY, '#ff3b7f', 6);
+          beep('goal', 320, 110, 0.24, 0.16, 'sawtooth', 200);
+          const won = scoreTop >= maxGoals;
+          const msg = won ? 'KAYBETTİN!' : 'RAKİP GOLÜ!';
+          showBanner(msg);
+          if (conn && conn.open) {
+            conn.send({ type: 'sync', sMy: scoreTop, sOpp: scoreBot, oppX: pBot.x, oppY: pBot.y, px: puck.x, py: puck.y, pvx: puck.vx, pvy: puck.vy, banner: msg });
+          }
+          if (won) {
+            running = false;
+            setTimeout(() => { menuEl.style.display = 'flex'; }, 1050);
+          } else {
+            resetPuck(true);
+            freezeTimer = 0.55;
+          }
+          return true;
+        } else {
+          puck.y = botY - puck.r;
+          puck.vy = -Math.abs(puck.vy);
+          addSparks(puck.x, botY, '#29d8ff', 4);
+          beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
+        }
+      }
+
+      collidePaddle(pBot, false);
+      collidePaddle(pTop, true);
+    }
+
+    const damp = Math.pow(0.9985, dt * 60);
+    puck.vx *= damp;
+    puck.vy *= damp;
+
+    const curSpd = Math.hypot(puck.vx, puck.vy);
+    if (curSpd > 0.01 && curSpd < minPuckSpeed) {
+      const boost = Math.min(minPuckSpeed, curSpd * 1.05) / curSpd;
+      puck.vx *= boost;
+      puck.vy *= boost;
+    }
+
+    puck.trail.push({ x: puck.x, y: puck.y });
+    if (puck.trail.length > 10) puck.trail.shift();
+    return false;
   }
 
   function stepPhysics(dt) {
@@ -580,95 +681,7 @@
       pTop.prevY = pTop.y;
     }
 
-    const steps = 4;
-    const subDt = dt / steps;
-    for (let i = 0; i < steps; i++) {
-      puck.x += puck.vx * subDt;
-      puck.y += puck.vy * subDt;
-
-      if (puck.x - puck.r < leftX) {
-        puck.x = leftX + puck.r;
-        puck.vx = Math.abs(puck.vx);
-        addSparks(leftX, puck.y, '#29d8ff', 4);
-        beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
-      } else if (puck.x + puck.r > rightX) {
-        puck.x = rightX - puck.r;
-        puck.vx = -Math.abs(puck.vx);
-        addSparks(rightX, puck.y, '#29d8ff', 4);
-        beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
-      }
-
-      const inGoalMouth = puck.x > goalLeft + puck.r * 0.3 && puck.x < goalRight - puck.r * 0.3;
-
-      if (puck.y - puck.r < topY) {
-        if (inGoalMouth) {
-          scoreBot++;
-          updateScoreHUD();
-          addSparks(puck.x, topY, '#29d8ff', 8);
-          beep('goal', 520, 880, 0.22, 0.16, 'triangle', 200);
-          const won = scoreBot >= maxGoals;
-          const msg = won ? 'KAZANDIN!' : 'GOL!';
-          showBanner(msg);
-          if (conn && conn.open) conn.send({ type: 'sync', sTop: scoreTop, sBot: scoreBot, px: puck.x, py: puck.y, tx: pTop.x, ty: pTop.y, bx: pBot.x, by: pBot.y, banner: msg });
-          if (won) {
-            running = false;
-            setTimeout(() => { menuEl.style.display = 'flex'; }, 1050);
-          } else {
-            resetPuck(false);
-            freezeTimer = 0.55;
-          }
-          return;
-        } else {
-          puck.y = topY + puck.r;
-          puck.vy = Math.abs(puck.vy);
-          addSparks(puck.x, topY, '#ff3b7f', 4);
-          beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
-        }
-      }
-
-      if (puck.y + puck.r > botY) {
-        if (inGoalMouth) {
-          scoreTop++;
-          updateScoreHUD();
-          addSparks(puck.x, botY, '#ff3b7f', 8);
-          beep('goal', 320, 110, 0.24, 0.16, 'sawtooth', 200);
-          const won = scoreTop >= maxGoals;
-          const msg = won ? 'KAYBETTİN!' : 'RAKİP GOLÜ!';
-          showBanner(msg);
-          if (conn && conn.open) conn.send({ type: 'sync', sTop: scoreTop, sBot: scoreBot, px: puck.x, py: puck.y, tx: pTop.x, ty: pTop.y, bx: pBot.x, by: pBot.y, banner: msg });
-          if (won) {
-            running = false;
-            setTimeout(() => { menuEl.style.display = 'flex'; }, 1050);
-          } else {
-            resetPuck(true);
-            freezeTimer = 0.55;
-          }
-          return;
-        } else {
-          puck.y = botY - puck.r;
-          puck.vy = -Math.abs(puck.vy);
-          addSparks(puck.x, botY, '#29d8ff', 4);
-          beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
-        }
-      }
-
-      collidePaddle(pBot, false);
-      collidePaddle(pTop, true);
-    }
-
-    const damp = Math.pow(0.9985, dt * 60);
-    puck.vx *= damp;
-    puck.vy *= damp;
-
-    const curSpd = Math.hypot(puck.vx, puck.vy);
-    if (curSpd > 0.01 && curSpd < minPuckSpeed) {
-      const boost = Math.min(minPuckSpeed, curSpd * 1.05) / curSpd;
-      puck.vx *= boost;
-      puck.vy *= boost;
-    }
-
-    puck.trail.push({ x: puck.x, y: puck.y });
-    if (puck.trail.length > 12) puck.trail.shift();
+    advancePuck(dt, true);
   }
 
   function drawGoalNet(isTop) {
@@ -823,41 +836,34 @@
 
     if (running) {
       if (mode === 'online' && !isHost) {
+        // Client updates own paddle (pBot) locally and predicts puck smoothly without overwriting pBot
         pBot.vx = (pBot.x - pBot.prevX) / Math.max(dt, 0.001);
         pBot.vy = (pBot.y - pBot.prevY) / Math.max(dt, 0.001);
         pBot.prevX = pBot.x;
         pBot.prevY = pBot.y;
 
-        if (remoteState) {
-          pBot.x = W - remoteState.tx;
-          pBot.y = (topY + botY) - remoteState.ty;
-          pTop.x = W - remoteState.bx;
-          pTop.y = (topY + botY) - remoteState.by;
-          puck.x = W - remoteState.px;
-          puck.y = (topY + botY) - remoteState.py;
-          puck.trail.push({ x: puck.x, y: puck.y });
-          if (puck.trail.length > 12) puck.trail.shift();
-        }
+        advancePuck(dt, false);
+
         netTimer += dt;
-        if (netTimer >= 0.035 && conn && conn.open) {
+        if (netTimer >= 0.045 && conn && conn.open) {
           netTimer = 0;
           conn.send({ type: 'paddle', x: pBot.x, y: pBot.y, vx: pBot.vx, vy: pBot.vy });
         }
       } else {
         stepPhysics(dt);
         netTimer += dt;
-        if (mode === 'online' && isHost && netTimer >= 0.035 && conn && conn.open) {
+        if (mode === 'online' && isHost && netTimer >= 0.045 && conn && conn.open) {
           netTimer = 0;
           conn.send({
             type: 'sync',
-            sTop: scoreTop,
-            sBot: scoreBot,
+            sMy: scoreTop,
+            sOpp: scoreBot,
+            oppX: pBot.x,
+            oppY: pBot.y,
             px: puck.x,
             py: puck.y,
-            tx: pTop.x,
-            ty: pTop.y,
-            bx: pBot.x,
-            by: pBot.y,
+            pvx: puck.vx,
+            pvy: puck.vy,
             banner: ''
           });
         }
