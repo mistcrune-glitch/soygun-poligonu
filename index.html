@@ -23,14 +23,17 @@
   h1 span{color:#29d8ff}
   .sub{text-align:center;font-size:12px;color:#8ab4d0}
   .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .btn{background:#0b182e;border:1px solid #29d8ff44;color:#d9f2ff;padding:10px;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;transition:.12s}
   .btn.active,.btn:hover{border-color:#29d8ff;background:#0f2444}
+  .btn.team-blue.active{border-color:#29d8ff;box-shadow:0 0 12px #29d8ff55;color:#7ee6ff}
+  .btn.team-pink.active{border-color:#ff4b7e;box-shadow:0 0 12px #ff4b7e55;color:#ff9bb5;background:#260d19}
   .play{background:linear-gradient(90deg,#ff3b7f,#29d8ff);border:0;color:#040812;font-size:16px;font-weight:900;letter-spacing:1.5px;padding:13px;border-radius:12px;cursor:pointer}
   .play:active{transform:scale(.98)}
   .net{display:grid;gap:8px;background:#050c18;border:1px solid #1e3754;padding:12px;border-radius:12px}
   .net-row{display:flex;gap:8px}
   .net input{flex:1;min-width:0;background:#0b182e;border:1px solid #29d8ff44;color:#fff;padding:8px 10px;border-radius:9px;font-size:13px;text-transform:uppercase}
-  .status{font-size:12px;color:#59f2a6}
+  .status{font-size:12px;color:#59f2a6;line-height:1.4}
   .opt-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#b8d7ec}
   select{background:#0b182e;border:1px solid #29d8ff44;color:#fff;padding:6px 10px;border-radius:8px;font-size:12px}
 </style>
@@ -86,6 +89,11 @@
       <div class="net-row">
         <input id="roomInput" maxlength="12" value="GLOW1" placeholder="ODA KODU">
         <button class="btn active" id="joinRoomBtn">BAĞLAN</button>
+      </div>
+      <div style="font-size:12px;color:#b8d7ec;font-weight:700">Takımını Seç:</div>
+      <div class="teams">
+        <button class="btn team-blue active" data-team="blue">MAVİ TAKIM (ALT)</button>
+        <button class="btn team-pink" data-team="pink">PEMBE TAKIM (ÜST)</button>
       </div>
       <div class="status" id="netStatus">Aynı oda koduna giren kişiyle eşleşir.</div>
     </div>
@@ -150,7 +158,6 @@
     };
   }
 
-  // Throttled & voice-capped audio so rapid collisions/jamming never lag mobile devices
   let ac = null, soundOn = true, activeVoices = 0;
   const lastBeep = Object.create(null);
 
@@ -189,6 +196,9 @@
   });
 
   let mode = 'bot';
+  let myTeam = 'blue'; // 'blue' (bottom) or 'pink' (top)
+  let oppTeam = 'pink';
+  let oppConnected = false;
   let running = false;
   let maxGoals = 7;
   let scoreTop = 0, scoreBot = 0;
@@ -210,6 +220,32 @@
   const pTop = { x: W * 0.5, y: topY + 125, vx: 0, vy: 0, prevX: W * 0.5, prevY: topY + 125, r: paddleR, color: '#ff3b7f', glow: '#ff1e56' };
   const puck = { x: W * 0.5, y: midY, vx: 0, vy: 0, r: puckR, color: '#fff799', glow: '#ffd000', trail: [] };
   const sparks = [];
+
+  function applyTeamColors() {
+    if (mode === 'online') {
+      const botIsBlue = myTeam === 'blue';
+      pBot.color = botIsBlue ? '#38e0ff' : '#ff4b7e';
+      pTop.color = botIsBlue ? '#ff4b7e' : '#38e0ff';
+      lblBotEl.textContent = botIsBlue ? 'SEN (MAVİ)' : 'SEN (PEMBE)';
+      lblTopEl.textContent = oppConnected ? (botIsBlue ? 'RAKİP (PEMBE)' : 'RAKİP (MAVİ)') : 'RAKİP BEKLENİYOR';
+      lblBotEl.style.color = botIsBlue ? '#7ee6ff' : '#ff9bb5';
+      lblTopEl.style.color = botIsBlue ? '#ff9bb5' : '#7ee6ff';
+    } else if (mode === 'local') {
+      pBot.color = '#38e0ff';
+      pTop.color = '#ff4b7e';
+      lblBotEl.textContent = 'OYUNCU 1 (MAVİ)';
+      lblTopEl.textContent = 'OYUNCU 2 (PEMBE)';
+      lblBotEl.style.color = '#7ee6ff';
+      lblTopEl.style.color = '#ff8ea6';
+    } else {
+      pBot.color = '#38e0ff';
+      pTop.color = '#ff4b7e';
+      lblBotEl.textContent = 'SEN (MAVİ)';
+      lblTopEl.textContent = 'BOT (PEMBE)';
+      lblBotEl.style.color = '#7ee6ff';
+      lblTopEl.style.color = '#ff8ea6';
+    }
+  }
 
   function addSparks(x, y, color, count = 6) {
     if (sparks.length > 36) sparks.splice(0, sparks.length - 36);
@@ -274,11 +310,19 @@
     }
   }
 
+  function getMyControlledPaddle() {
+    if (mode === 'online' && myTeam === 'pink') return pTop;
+    return pBot;
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     if (!running || freezeTimer > 0) return;
     canvas.setPointerCapture(e.pointerId);
     const pt = clientToArena(e.clientX, e.clientY);
-    const target = mode === 'local' && pt.y < midY ? pTop : pBot;
+    let target = getMyControlledPaddle();
+    if (mode === 'local') {
+      target = pt.y < midY ? pTop : pBot;
+    }
     pointers.set(e.pointerId, { target, x: pt.x, y: pt.y });
   });
 
@@ -337,6 +381,33 @@
     netStatusEl.textContent = msg;
   }
 
+  function updateTeamButtons() {
+    document.querySelectorAll('.teams .btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.team === myTeam);
+    });
+    applyTeamColors();
+  }
+
+  function sendTeamSelection() {
+    if (conn && conn.open) {
+      conn.send({ type: 'team', team: myTeam });
+    }
+  }
+
+  document.querySelectorAll('.teams .btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      myTeam = btn.dataset.team;
+      if (oppConnected && oppTeam === myTeam) {
+        oppTeam = myTeam === 'blue' ? 'pink' : 'blue';
+      }
+      updateTeamButtons();
+      sendTeamSelection();
+      if (oppConnected) {
+        setNetStatus('Sen: ' + (myTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ' · Rakip: ' + (oppTeam === 'blue' ? 'MAVİ' : 'PEMBE'));
+      }
+    });
+  });
+
   function connectOnline(codeRaw) {
     if (!window.Peer) {
       setNetStatus('Online modülü yüklenemedi.');
@@ -347,6 +418,9 @@
       peer = null;
       conn = null;
     }
+    oppConnected = false;
+    applyTeamColors();
+
     const code = (codeRaw || 'GLOW1').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'GLOW1';
     roomInput.value = code;
     const hostId = 'glow-hockey-tr-' + code + '-host';
@@ -356,11 +430,14 @@
     pHost.on('open', () => {
       peer = pHost;
       isHost = true;
-      setNetStatus('Oda [' + code + '] kuruldu. Arkadaşın aynı kodla bağlansın.');
+      setNetStatus('Oda [' + code + '] kuruldu. Rakibin aynı kodla girmesini bekle...');
       pHost.on('connection', (c) => {
         conn = c;
+        oppConnected = true;
+        applyTeamColors();
         bindConn();
-        setNetStatus('Rakip bağlandı! Oyuna başlayabilirsin.');
+        sendTeamSelection();
+        setNetStatus('Rakip odaya girdi! Takımını seçip OYNA\'ya bas.');
       });
     });
     pHost.on('error', (err) => {
@@ -384,10 +461,28 @@
 
   function bindConn() {
     if (!conn) return;
-    conn.on('open', () => setNetStatus('Bağlandı! Karşılıklı oynayabilirsiniz.'));
+    conn.on('open', () => {
+      oppConnected = true;
+      if (oppTeam === myTeam) {
+        myTeam = oppTeam === 'blue' ? 'pink' : 'blue';
+        updateTeamButtons();
+      }
+      applyTeamColors();
+      sendTeamSelection();
+      setNetStatus('Rakip bağlı! Sen: ' + (myTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ' · Rakip: ' + (oppTeam === 'blue' ? 'MAVİ' : 'PEMBE'));
+    });
     conn.on('data', (data) => {
       if (!data || typeof data !== 'object') return;
-      if (data.type === 'paddle') {
+      if (data.type === 'team') {
+        oppConnected = true;
+        oppTeam = data.team === 'pink' ? 'pink' : 'blue';
+        if (oppTeam === myTeam) {
+          myTeam = oppTeam === 'blue' ? 'pink' : 'blue';
+          updateTeamButtons();
+        }
+        applyTeamColors();
+        setNetStatus('Rakip bağlı! Sen: ' + (myTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ' · Rakip: ' + (oppTeam === 'blue' ? 'MAVİ' : 'PEMBE'));
+      } else if (data.type === 'paddle') {
         pTop.x = W - data.x;
         pTop.y = (topY + botY) - data.y;
         pTop.vx = -data.vx;
@@ -405,7 +500,11 @@
         running = true;
       }
     });
-    conn.on('close', () => setNetStatus('Rakip ayrıldı.'));
+    conn.on('close', () => {
+      oppConnected = false;
+      applyTeamColors();
+      setNetStatus('Rakip ayrıldı.');
+    });
   }
 
   joinRoomBtn.addEventListener('click', () => connectOnline(roomInput.value));
@@ -711,8 +810,8 @@
     ctx.globalAlpha = 1;
 
     drawGlowCircle(puck.x, puck.y, puck.r, '#fff59d', '#1c1808');
-    drawGlowCircle(pTop.x, pTop.y, pTop.r, '#ff4b7e', '#210814');
-    drawGlowCircle(pBot.x, pBot.y, pBot.r, '#38e0ff', '#071b2b');
+    drawGlowCircle(pTop.x, pTop.y, pTop.r, pTop.color, '#210814');
+    drawGlowCircle(pBot.x, pBot.y, pBot.r, pBot.color, '#071b2b');
 
     ctx.restore();
   }
@@ -776,17 +875,8 @@
       mode = btn.dataset.mode;
       botOpts.style.display = mode === 'bot' ? 'flex' : 'none';
       onlineBox.style.display = mode === 'online' ? 'grid' : 'none';
-      if (mode === 'local') {
-        lblTopEl.textContent = 'OYUNCU 2 (ÜST)';
-        lblBotEl.textContent = 'OYUNCU 1 (ALT)';
-      } else if (mode === 'online') {
-        lblTopEl.textContent = 'RAKİP';
-        lblBotEl.textContent = 'SEN';
-        if (!peer) connectOnline(roomInput.value);
-      } else {
-        lblTopEl.textContent = 'BOT';
-        lblBotEl.textContent = 'SEN';
-      }
+      applyTeamColors();
+      if (mode === 'online' && !peer) connectOnline(roomInput.value);
     });
   });
 
@@ -805,6 +895,7 @@
     menuEl.style.display = 'flex';
   });
 
+  applyTeamColors();
   resetPuck(true);
   updateScoreHUD();
   requestAnimationFrame(loop);
