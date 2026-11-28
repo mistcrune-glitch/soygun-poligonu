@@ -11,8 +11,6 @@
   #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
   .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .score{font-size:clamp(24px,4.5vw,38px);font-weight:900;letter-spacing:2px;line-height:1}
-  .top-s{color:#ff4b6e;text-shadow:0 0 10px #ff4b6e99}
-  .bot-s{color:#29d8ff;text-shadow:0 0 10px #29d8ff99}
   .pill{pointer-events:auto;background:#081122cc;border:1px solid #29d8ff55;color:#cdefff;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer}
   .pill:active{transform:scale(.96)}
   #banner{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.85);pointer-events:none;opacity:0;font-size:clamp(34px,8vw,64px);font-weight:900;letter-spacing:4px;text-transform:uppercase;color:#fff;text-shadow:0 0 16px #29d8ff,0 0 32px #ff3b7f;transition:opacity .14s,transform .14s;text-align:center;white-space:nowrap}
@@ -28,14 +26,16 @@
   .btn.active,.btn:hover{border-color:#29d8ff;background:#0f2444}
   .btn.team-blue.active{border-color:#29d8ff;box-shadow:0 0 12px #29d8ff55;color:#7ee6ff}
   .btn.team-pink.active{border-color:#ff4b7e;box-shadow:0 0 12px #ff4b7e55;color:#ff9bb5;background:#260d19}
+  .btn.taken{opacity:.45;cursor:not-allowed}
   .play{background:linear-gradient(90deg,#ff3b7f,#29d8ff);border:0;color:#040812;font-size:16px;font-weight:900;letter-spacing:1.5px;padding:13px;border-radius:12px;cursor:pointer}
   .play:active{transform:scale(.98)}
   .net{display:grid;gap:8px;background:#050c18;border:1px solid #1e3754;padding:12px;border-radius:12px}
   .net-row{display:flex;gap:8px}
   .net input{flex:1;min-width:0;background:#0b182e;border:1px solid #29d8ff44;color:#fff;padding:8px 10px;border-radius:9px;font-size:13px;text-transform:uppercase}
-  .status{font-size:12px;color:#59f2a6;line-height:1.4}
+  .status{font-size:12px;color:#59f2a6;line-height:1.4;min-height:34px}
   .opt-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#b8d7ec}
   select{background:#0b182e;border:1px solid #29d8ff44;color:#fff;padding:6px 10px;border-radius:8px;font-size:12px}
+  select:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -44,7 +44,7 @@
 <div id="hud">
   <div class="row">
     <div>
-      <div class="score top-s" id="sTop">0</div>
+      <div class="score" id="sTop">0</div>
       <div id="lblTop" style="font-size:11px;color:#ff8ea6;font-weight:700">RAKİP</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
@@ -54,7 +54,7 @@
   </div>
   <div class="row">
     <div>
-      <div class="score bot-s" id="sBot">0</div>
+      <div class="score" id="sBot">0</div>
       <div id="lblBot" style="font-size:11px;color:#7ee6ff;font-weight:700">SEN</div>
     </div>
     <div id="goalTarget" style="font-size:12px;color:#8ab4d0;font-weight:700">HEDEF: 7 GOL</div>
@@ -67,7 +67,7 @@
   <div class="card">
     <div>
       <h1>GLOW <span>HOCKEY</span></h1>
-      <p class="sub">Neon masa · Akıcı mobil performans</p>
+      <p class="sub">Neon masa · Akıcı online takım & kontrol</p>
     </div>
 
     <div class="modes">
@@ -92,8 +92,8 @@
       </div>
       <div style="font-size:12px;color:#b8d7ec;font-weight:700">Takımını Seç:</div>
       <div class="teams">
-        <button class="btn team-blue active" data-team="blue">MAVİ TAKIM</button>
-        <button class="btn team-pink" data-team="pink">PEMBE TAKIM</button>
+        <button class="btn team-blue active" data-team="blue" data-label="MAVİ TAKIM">MAVİ TAKIM</button>
+        <button class="btn team-pink" data-team="pink" data-label="PEMBE TAKIM">PEMBE TAKIM</button>
       </div>
       <div class="status" id="netStatus">Aynı oda koduna giren kişiyle eşleşir.</div>
     </div>
@@ -114,26 +114,27 @@
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (() => {
-  const canvas = document.getElementById('c');
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('c');
   const ctx = canvas.getContext('2d', { alpha: false });
-  const sTopEl = document.getElementById('sTop');
-  const sBotEl = document.getElementById('sBot');
-  const lblTopEl = document.getElementById('lblTop');
-  const lblBotEl = document.getElementById('lblBot');
-  const goalTargetEl = document.getElementById('goalTarget');
-  const bannerEl = document.getElementById('banner');
-  const menuEl = document.getElementById('menu');
-  const startBtn = document.getElementById('startBtn');
-  const menuBtn = document.getElementById('menuBtn');
-  const sndBtn = document.getElementById('sndBtn');
-  const botOpts = document.getElementById('botOpts');
-  const onlineBox = document.getElementById('onlineBox');
-  const diffSel = document.getElementById('diff');
-  const winScoreSel = document.getElementById('winScore');
-  const roomInput = document.getElementById('roomInput');
-  const joinRoomBtn = document.getElementById('joinRoomBtn');
-  const netStatusEl = document.getElementById('netStatus');
+  const sTopEl = $('sTop'), sBotEl = $('sBot');
+  const lblTopEl = $('lblTop'), lblBotEl = $('lblBot');
+  const goalTargetEl = $('goalTarget');
+  const bannerEl = $('banner');
+  const menuEl = $('menu');
+  const startBtn = $('startBtn');
+  const menuBtn = $('menuBtn');
+  const sndBtn = $('sndBtn');
+  const botOpts = $('botOpts');
+  const onlineBox = $('onlineBox');
+  const diffSel = $('diff');
+  const winScoreSel = $('winScore');
+  const roomInput = $('roomInput');
+  const joinRoomBtn = $('joinRoomBtn');
+  const netStatusEl = $('netStatus');
+  const teamBtns = Array.from(document.querySelectorAll('.teams .btn'));
 
+  /* ───────────── Canvas / ölçek ───────────── */
   const W = 540, H = 920;
   let dpr = 1, scale = 1, offX = 0, offY = 0;
 
@@ -142,8 +143,7 @@
     const vw = window.innerWidth, vh = window.innerHeight;
     canvas.width = Math.floor(vw * dpr);
     canvas.height = Math.floor(vh * dpr);
-    const sidePad = 10;
-    const vertPad = 20;
+    const sidePad = 10, vertPad = 20;
     scale = Math.min((vw - sidePad * 2) / W, (vh - vertPad * 2) / H);
     offX = (vw - W * scale) * 0.5;
     offY = (vh - H * scale) * 0.5;
@@ -152,12 +152,10 @@
   resize();
 
   function clientToArena(cx, cy) {
-    return {
-      x: (cx - offX) / scale,
-      y: (cy - offY) / scale
-    };
+    return { x: (cx - offX) / scale, y: (cy - offY) / scale };
   }
 
+  /* ───────────── Ses ───────────── */
   let ac = null, soundOn = true, activeVoices = 0;
   const lastBeep = Object.create(null);
 
@@ -166,7 +164,6 @@
     const nowMs = performance.now();
     if (lastBeep[tag] && nowMs - lastBeep[tag] < minGapMs) return;
     lastBeep[tag] = nowMs;
-
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') ac.resume();
@@ -195,59 +192,51 @@
     sndBtn.textContent = soundOn ? 'SES: AÇIK' : 'SES: KAPALI';
   });
 
+  /* ───────────── Oyun durumu ───────────── */
   let mode = 'bot';
-  let myTeam = 'blue'; // 'blue' or 'pink'
+  let pickTeam = 'blue';          // kullanıcının seçtiği takım
+  let myTeam = 'blue';
   let oppTeam = 'pink';
-  let oppConnected = false;
   let running = false;
   let maxGoals = 7;
-  let scoreTop = 0, scoreBot = 0;
+  let scoreTop = 0, scoreBot = 0;  // her zaman yerel oyuncunun görüş açısından: Bot = ben (alt), Top = rakip (üst)
   let freezeTimer = 0;
 
   const leftX = 28, rightX = W - 28;
   const topY = 58, botY = H - 64;
   const midY = (topY + botY) * 0.5;
-  const goalW = 184;
-  const goalDepth = 34;
+  const goalW = 184, goalDepth = 34;
   const goalLeft = (W - goalW) * 0.5, goalRight = (W + goalW) * 0.5;
 
-  const paddleR = 45;
-  const puckR = 23;
-  const minPuckSpeed = 390;
-  const maxPuckSpeed = 1480;
+  const paddleR = 45, puckR = 23;
+  const minPuckSpeed = 390, maxPuckSpeed = 1480;
 
-  // pBot is always the local player's paddle on bottom half; pTop is opponent/bot paddle on top half
+  // pBot = yerel oyuncunun alt raketi. pTop = üst raket (bot / yerel P2 / online rakip)
   const pBot = { x: W * 0.5, y: botY - 125, vx: 0, vy: 0, prevX: W * 0.5, prevY: botY - 125, r: paddleR, color: '#38e0ff' };
-  const pTop = { x: W * 0.5, y: topY + 125, vx: 0, vy: 0, prevX: W * 0.5, prevY: topY + 125, r: paddleR, color: '#ff4b7e' };
+  const pTop = { x: W * 0.5, y: topY + 125, vx: 0, vy: 0, prevX: W * 0.5, prevY: topY + 125, tx: W * 0.5, ty: topY + 125, r: paddleR, color: '#ff4b7e' };
   const puck = { x: W * 0.5, y: midY, vx: 0, vy: 0, r: puckR, trail: [] };
   const sparks = [];
 
-  function teamHex(t) {
-    return t === 'pink' ? '#ff4b7e' : '#38e0ff';
-  }
+  const teamHex = (t) => (t === 'pink' ? '#ff4b7e' : '#38e0ff');
+  const teamName = (t) => (t === 'pink' ? 'PEMBE' : 'MAVİ');
+  const otherTeam = (t) => (t === 'blue' ? 'pink' : 'blue');
+  const r1 = (v) => Math.round(v * 10) / 10;
 
   function applyTeamColors() {
+    const set = (bot, top, lb, lt) => {
+      pBot.color = bot; pTop.color = top;
+      lblBotEl.textContent = lb; lblTopEl.textContent = lt;
+      lblBotEl.style.color = bot; sBotEl.style.color = bot;
+      lblTopEl.style.color = top; sTopEl.style.color = top;
+    };
     if (mode === 'online') {
-      pBot.color = teamHex(myTeam);
-      pTop.color = teamHex(oppTeam);
-      lblBotEl.textContent = 'SEN (' + (myTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ')';
-      lblTopEl.textContent = oppConnected ? ('RAKİP (' + (oppTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ')') : 'RAKİP BEKLENİYOR';
-      lblBotEl.style.color = myTeam === 'blue' ? '#7ee6ff' : '#ff9bb5';
-      lblTopEl.style.color = oppTeam === 'blue' ? '#7ee6ff' : '#ff9bb5';
+      set(teamHex(myTeam), teamHex(oppTeam),
+        'SEN (' + teamName(myTeam) + ')',
+        net.connected ? 'RAKİP (' + teamName(oppTeam) + ')' : 'RAKİP BEKLENİYOR');
     } else if (mode === 'local') {
-      pBot.color = '#38e0ff';
-      pTop.color = '#ff4b7e';
-      lblBotEl.textContent = 'OYUNCU 1 (MAVİ)';
-      lblTopEl.textContent = 'OYUNCU 2 (PEMBE)';
-      lblBotEl.style.color = '#7ee6ff';
-      lblTopEl.style.color = '#ff8ea6';
+      set('#38e0ff', '#ff4b7e', 'OYUNCU 1 (MAVİ)', 'OYUNCU 2 (PEMBE)');
     } else {
-      pBot.color = '#38e0ff';
-      pTop.color = '#ff4b7e';
-      lblBotEl.textContent = 'SEN (MAVİ)';
-      lblTopEl.textContent = 'BOT (PEMBE)';
-      lblBotEl.style.color = '#7ee6ff';
-      lblTopEl.style.color = '#ff8ea6';
+      set('#38e0ff', '#ff4b7e', 'SEN (MAVİ)', 'BOT (PEMBE)');
     }
   }
 
@@ -257,14 +246,7 @@
     for (let i = 0; i < n; i++) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 90 + Math.random() * 230;
-      sparks.push({
-        x, y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        life: 0.22 + Math.random() * 0.1,
-        maxLife: 0.32,
-        color
-      });
+      sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.22 + Math.random() * 0.1, maxLife: 0.32, color });
     }
   }
 
@@ -276,11 +258,17 @@
     bannerTimeout = setTimeout(() => bannerEl.classList.remove('show'), 900);
   }
 
+  function updateScoreHUD() {
+    sTopEl.textContent = scoreTop;
+    sBotEl.textContent = scoreBot;
+    goalTargetEl.textContent = 'HEDEF: ' + maxGoals + ' GOL';
+  }
+
   function resetPuck(serveTowardBot = true) {
     puck.x = W * 0.5;
     puck.y = midY;
     puck.trail = [];
-    const spread = (Math.random() * 0.65 - 0.325);
+    const spread = Math.random() * 0.65 - 0.325;
     const ang = spread + (serveTowardBot ? Math.PI * 0.5 : -Math.PI * 0.5);
     const spd = 490;
     puck.vx = Math.cos(ang) * spd;
@@ -292,32 +280,28 @@
     scoreBot = 0;
     updateScoreHUD();
     pBot.x = pBot.prevX = W * 0.5; pBot.y = pBot.prevY = botY - 125; pBot.vx = 0; pBot.vy = 0;
-    pTop.x = pTop.prevX = W * 0.5; pTop.y = pTop.prevY = topY + 125; pTop.vx = 0; pTop.vy = 0;
+    pTop.x = pTop.prevX = pTop.tx = W * 0.5; pTop.y = pTop.prevY = pTop.ty = topY + 125; pTop.vx = 0; pTop.vy = 0;
     resetPuck(true);
+    sparks.length = 0;
+    snaps.length = 0;
+    net.rc = 0; net.sendSeq = 0; net.rxSeq = -1; net.paddleRx = -1; net.evq.length = 0;
     freezeTimer = 0.25;
   }
 
-  function updateScoreHUD() {
-    sTopEl.textContent = scoreTop;
-    sBotEl.textContent = scoreBot;
-    goalTargetEl.textContent = 'HEDEF: ' + maxGoals + ' GOL';
-  }
-
+  /* ───────────── Girdi ───────────── */
   const pointers = new Map();
 
   function clampPaddle(p, isTop) {
     p.x = Math.max(leftX + p.r, Math.min(rightX - p.r, p.x));
-    if (isTop) {
-      p.y = Math.max(topY + p.r, Math.min(midY - p.r * 0.35, p.y));
-    } else {
-      p.y = Math.max(midY + p.r * 0.35, Math.min(botY - p.r, p.y));
-    }
+    if (isTop) p.y = Math.max(topY + p.r, Math.min(midY - p.r * 0.35, p.y));
+    else p.y = Math.max(midY + p.r * 0.35, Math.min(botY - p.r, p.y));
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (!running || freezeTimer > 0) return;
+    if (!running) return;
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     const pt = clientToArena(e.clientX, e.clientY);
+    // Bot & online: yerel oyuncu HER ZAMAN alt raketi (pBot) kontrol eder
     const target = mode === 'local' && pt.y < midY ? pTop : pBot;
     pointers.set(e.pointerId, { target, x: pt.x, y: pt.y });
   });
@@ -326,27 +310,24 @@
     const info = pointers.get(e.pointerId);
     if (!info || !running) return;
     const pt = clientToArena(e.clientX, e.clientY);
-    const dx = pt.x - info.x;
-    const dy = pt.y - info.y;
+    info.target.x += pt.x - info.x;
+    info.target.y += pt.y - info.y;
     info.x = pt.x;
     info.y = pt.y;
-    info.target.x += dx;
-    info.target.y += dy;
     clampPaddle(info.target, info.target === pTop);
+    if (info.target === pTop) { pTop.tx = pTop.x; pTop.ty = pTop.y; }
   });
 
-  function endPointer(e) {
-    pointers.delete(e.pointerId);
-  }
+  const endPointer = (e) => pointers.delete(e.pointerId);
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
 
+  /* ───────────── Bot ───────────── */
   function updateBot(dt) {
     const diff = diffSel.value;
     const speed = diff === 'easy' ? 340 : diff === 'hard' ? 640 : 480;
     const defendY = topY + pTop.r + 22;
-    let tx = W * 0.5;
-    let ty = defendY;
+    let tx = W * 0.5, ty = defendY;
 
     if (puck.y < midY + 55 && puck.vy < 200) {
       tx = puck.x;
@@ -360,8 +341,7 @@
       tx += Math.sin(performance.now() * 0.0026) * 75;
     }
 
-    const dx = tx - pTop.x;
-    const dy = ty - pTop.y;
+    const dx = tx - pTop.x, dy = ty - pTop.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 1) {
       const step = Math.min(dist, speed * dt);
@@ -371,196 +351,566 @@
     clampPaddle(pTop, true);
   }
 
-  // PeerJS Online
-  let peer = null, conn = null, isHost = false;
+  /* ═════════════════════════════════════════════════════════
+     ONLINE  (PeerJS)  —  host-otoriter mimari
+     • İlk gelen oda kodunu "host" olarak kurar, ikinci gelen "misafir" olur.
+     • Fizik SADECE host'ta çalışır. Misafir sadece raketini gönderir,
+       host'tan gelen görüntüleri (snapshot) yumuşatarak çizer.
+     • 2 kanal: 'ctl' (güvenilir: lobi, gol, başlat) + 'st' (hızlı: raket/puck).
+     • Takım seçimi lobide host tarafından yönetilir; dolu takım seçilirse
+       oyuncu otomatik karşı takıma atılır.
+     ═════════════════════════════════════════════════════════ */
+  const PREFIX = 'glow-hockey-tr-';
+  const INTERP_MS = 70;      // misafir tarafı görüntü gecikmesi (akıcılık için)
+  const SEND_DT = 0.025;     // 40 Hz
+  const TIMEOUT_MS = 7000;
 
-  function setNetStatus(msg) {
-    netStatusEl.textContent = msg;
+  const net = {
+    peer: null, ctl: null, st: null,
+    role: null,                 // 'host' | 'guest' | null
+    token: 0, retry: 0,
+    code: '', hostId: '', sid: null, mid: 0,
+    connected: false,
+    hostTeam: 'blue', guestTeam: 'pink',
+    readyMe: false, readyOpp: false,
+    lastRx: 0, hb: null, joinTimer: null,
+    sendSeq: 0, rxSeq: -1, paddleRx: -1, rc: 0,
+    sendAcc: 0, evq: []
+  };
+  const snaps = [];
+
+  function syncTeams() {
+    if (net.role === 'host') { myTeam = net.hostTeam; oppTeam = net.guestTeam; }
+    else if (net.role === 'guest') { myTeam = net.guestTeam; oppTeam = net.hostTeam; }
+    else { myTeam = pickTeam; oppTeam = otherTeam(pickTeam); }
   }
 
-  function updateTeamButtons() {
-    document.querySelectorAll('.teams .btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.team === myTeam);
+  function setNetStatus(msg, kind = 'ok') {
+    netStatusEl.textContent = msg;
+    netStatusEl.style.color = kind === 'err' ? '#ff6b86' : kind === 'warn' ? '#ffd166' : '#59f2a6';
+  }
+
+  function refreshOnlineUI(note) {
+    syncTeams();
+    teamBtns.forEach((b) => {
+      const t = b.dataset.team;
+      const taken = net.connected && t === oppTeam;
+      b.classList.toggle('active', t === myTeam);
+      b.classList.toggle('taken', taken);
+      b.textContent = b.dataset.label + (taken ? ' (DOLU)' : '');
     });
     applyTeamColors();
-  }
-
-  function sendTeamSelection() {
-    if (conn && conn.open) {
-      conn.send({ type: 'team', team: myTeam });
+    if (mode === 'online') {
+      startBtn.textContent = !net.connected ? 'RAKİP BEKLENİYOR'
+        : net.readyMe ? (net.readyOpp ? 'BAŞLIYOR...' : 'HAZIR ✓ · RAKİP BEKLENİYOR')
+        : (net.readyOpp ? 'RAKİP HAZIR · BAŞLA' : 'HAZIRIM');
+      winScoreSel.disabled = net.role === 'guest';
+      if (net.connected) {
+        setNetStatus((note ? note + ' ' : '') + 'Oda [' + net.code + '] · Sen: ' + teamName(myTeam) +
+          ' · Rakip: ' + teamName(oppTeam) + ' · ' + (net.readyOpp ? 'Rakip hazır.' : 'Rakip henüz hazır değil.'));
+      }
+    } else {
+      startBtn.textContent = 'OYNA';
+      winScoreSel.disabled = false;
     }
   }
 
-  document.querySelectorAll('.teams .btn').forEach((btn) => {
+  function sendCtl(o) {
+    const c = net.ctl;
+    if (c && c.open) { try { c.send(o); } catch (_) {} }
+  }
+  function sendFast(o) {
+    const c = net.st && net.st.open ? net.st : net.ctl;
+    if (c && c.open) { try { c.send(o); } catch (_) {} }
+  }
+
+  function stopHb() { clearInterval(net.hb); net.hb = null; }
+  function startHb() {
+    stopHb();
+    net.hb = setInterval(() => {
+      sendCtl({ t: 'hb' });
+      if (net.connected && performance.now() - net.lastRx > TIMEOUT_MS) onOppLost('Bağlantı zaman aşımına uğradı.');
+    }, 1000);
+  }
+
+  function leaveRoom() {
+    net.token++;
+    stopHb();
+    clearTimeout(net.joinTimer);
+    const p = net.peer;
+    net.peer = null; net.ctl = null; net.st = null;
+    net.role = null; net.connected = false; net.sid = null;
+    net.readyMe = net.readyOpp = false;
+    if (p) { try { p.destroy(); } catch (_) {} }
+    snaps.length = 0;
+  }
+
+  function onOppLost(msg) {
+    const role = net.role;
+    const code = net.code;
+    const was = running;
+    stopHb();
+    net.connected = false;
+    net.readyMe = net.readyOpp = false;
+    const c = net.ctl, s = net.st;
+    net.ctl = null; net.st = null; net.sid = null;
+    try { c && c.close(); } catch (_) {}
+    try { s && s.close(); } catch (_) {}
+    running = false;
+    snaps.length = 0;
+    pointers.clear();
+    if (was) menuEl.style.display = 'flex';
+
+    if (role === 'guest') {
+      leaveRoom();
+      refreshOnlineUI();
+      setNetStatus(msg + ' Oda yeniden kuruluyor...', 'warn');
+      setTimeout(() => { if (mode === 'online' && !net.peer) joinRoom(code); }, 1500);
+    } else {
+      net.guestTeam = otherTeam(net.hostTeam);
+      refreshOnlineUI();
+      setNetStatus(msg + ' Yeni rakip bekleniyor (oda [' + net.code + ']).', 'warn');
+    }
+  }
+
+  function errText(type) {
+    switch (type) {
+      case 'network': return 'Ağ hatası, internetini kontrol et.';
+      case 'server-error': case 'socket-error': case 'socket-closed': return 'Eşleşme sunucusuna ulaşılamadı.';
+      case 'browser-incompatible': return 'Tarayıcın WebRTC desteklemiyor.';
+      default: return 'Bağlantı hatası (' + type + ').';
+    }
+  }
+
+  function joinRoom(raw, retry = 0) {
+    leaveRoom();
+    net.retry = retry;
+    const tk = net.token;
+    const code = String(raw || 'GLOW1').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'GLOW1';
+    roomInput.value = code;
+    net.code = code;
+    net.hostId = PREFIX + code + '-host';
+    syncTeams();
+    refreshOnlineUI();
+
+    if (!window.Peer) { setNetStatus('Online modülü yüklenemedi (internet?).', 'err'); return; }
+    setNetStatus('Oda [' + code + '] aranıyor...', 'warn');
+
+    let p;
+    try { p = new Peer(net.hostId, { debug: 0 }); }
+    catch (_) { setNetStatus('Bağlantı başlatılamadı.', 'err'); return; }
+    net.peer = p;
+
+    p.on('open', () => { if (tk === net.token) becomeHost(p, tk); });
+    p.on('disconnected', () => { if (tk === net.token && !p.destroyed) { try { p.reconnect(); } catch (_) {} } });
+    p.on('error', (err) => {
+      if (tk !== net.token) return;
+      if (err.type === 'unavailable-id') {
+        try { p.destroy(); } catch (_) {}
+        becomeGuest(tk);
+      } else {
+        setNetStatus(errText(err.type), 'err');
+      }
+    });
+  }
+
+  function becomeHost(p, tk) {
+    net.role = 'host';
+    net.hostTeam = pickTeam;
+    net.guestTeam = otherTeam(pickTeam);
+    refreshOnlineUI();
+    setNetStatus('Oda [' + net.code + '] kuruldu. Rakibin aynı kodla girmesini bekle...', 'ok');
+
+    p.on('connection', (c) => {
+      if (tk !== net.token) { try { c.close(); } catch (_) {} return; }
+      const meta = c.metadata || {};
+      if (c.label === 'ctl') {
+        if (net.ctl && net.ctl.open) {            // oda dolu
+          c.on('open', () => {
+            try { c.send({ t: 'full' }); } catch (_) {}
+            setTimeout(() => { try { c.close(); } catch (_) {} }, 400);
+          });
+          return;
+        }
+        net.ctl = c;
+        net.sid = meta.sid || null;
+        bindCtl(c);
+      } else if (c.label === 'st') {
+        if (net.ctl && meta.sid && meta.sid === net.sid) { net.st = c; bindSt(c); }
+        else c.on('open', () => { try { c.close(); } catch (_) {} });
+      }
+    });
+  }
+
+  function becomeGuest(tk) {
+    let g;
+    try { g = new Peer(undefined, { debug: 0 }); }
+    catch (_) { setNetStatus('Bağlantı başlatılamadı.', 'err'); return; }
+    net.peer = g;
+    const code = net.code;
+
+    g.on('disconnected', () => { if (tk === net.token && !g.destroyed) { try { g.reconnect(); } catch (_) {} } });
+    g.on('error', (err) => {
+      if (tk !== net.token) return;
+      if (err.type === 'peer-unavailable') {
+        // Host kimliği henüz bırakılmamış olabilir; birkaç kez yeniden dene (gerekirse host biz oluruz)
+        if (net.retry < 3) {
+          const next = net.retry + 1;
+          setNetStatus('Oda yenileniyor... (' + next + '/3)', 'warn');
+          setTimeout(() => { if (tk === net.token) joinRoom(code, next); }, 1200);
+        } else setNetStatus('Oda bulunamadı. Tekrar BAĞLAN\'a bas.', 'err');
+      } else setNetStatus(errText(err.type), 'err');
+    });
+
+    g.on('open', () => {
+      if (tk !== net.token) return;
+      net.role = 'guest';
+      net.sid = Math.random().toString(36).slice(2, 10);
+      net.guestTeam = pickTeam;
+      net.hostTeam = otherTeam(pickTeam);
+      syncTeams();
+      refreshOnlineUI();
+      setNetStatus('Odaya bağlanılıyor...', 'warn');
+      const c = g.connect(net.hostId, { reliable: true, label: 'ctl', serialization: 'json', metadata: { sid: net.sid } });
+      net.ctl = c;
+      bindCtl(c);
+      net.joinTimer = setTimeout(() => {
+        if (tk === net.token && !net.connected) setNetStatus('Host yanıt vermedi. Tekrar BAĞLAN\'a bas.', 'err');
+      }, 9000);
+    });
+  }
+
+  function bindCtl(c) {
+    c.on('open', () => {
+      if (net.ctl !== c) return;
+      net.lastRx = performance.now();
+      startHb();
+      if (net.role === 'guest') {
+        c.send({ t: 'hello', team: net.guestTeam });
+        const s = net.peer.connect(net.hostId, { reliable: false, label: 'st', serialization: 'json', metadata: { sid: net.sid } });
+        net.st = s;
+        bindSt(s);
+      }
+    });
+    c.on('data', onMsg);
+    c.on('close', () => { if (net.ctl === c) onOppLost('Rakip ayrıldı.'); });
+    c.on('error', () => { if (net.ctl === c) onOppLost('Bağlantı hatası.'); });
+  }
+
+  function bindSt(s) {
+    s.on('data', onMsg);
+    s.on('close', () => { if (net.st === s) net.st = null; });
+    s.on('error', () => { if (net.st === s) net.st = null; });
+  }
+
+  /* ── Lobi (host yönetir) ── */
+  function broadcastLobby(note) {
+    if (net.role !== 'host') return;
+    sendCtl({
+      t: 'lobby', hostTeam: net.hostTeam, guestTeam: net.guestTeam,
+      maxGoals: parseInt(winScoreSel.value, 10) || 7,
+      hr: net.readyMe, gr: net.readyOpp, note: note || ''
+    });
+    refreshOnlineUI(note);
+  }
+
+  function tryStartOnline() {
+    if (net.role !== 'host' || !net.connected || !net.readyMe || !net.readyOpp) return;
+    maxGoals = parseInt(winScoreSel.value, 10) || 7;
+    net.mid++;
+    sendCtl({ t: 'start', mid: net.mid, maxGoals, hostTeam: net.hostTeam, guestTeam: net.guestTeam });
+    net.readyMe = net.readyOpp = false;
+    syncTeams();
+    resetMatch();
+    applyTeamColors();
+    menuEl.style.display = 'none';
+    running = true;
+  }
+
+  function pushEv(type, x, y, who) {
+    if (mode === 'online' && net.role === 'host' && net.evq.length < 8) net.evq.push([type, r1(x), r1(y), who]);
+  }
+
+  /* ── Mesaj işleyici ── */
+  function onMsg(m) {
+    if (!m || typeof m !== 'object') return;
+    net.lastRx = performance.now();
+
+    switch (m.t) {
+      case 'hb': return;
+
+      case 'full':
+        leaveRoom();
+        refreshOnlineUI();
+        setNetStatus('Bu oda dolu (2 kişi zaten var). Başka bir oda kodu dene.', 'err');
+        return;
+
+      /* misafir → host */
+      case 'hello': {
+        if (net.role !== 'host') return;
+        net.connected = true;
+        net.readyMe = net.readyOpp = false;
+        const req = m.team === 'pink' ? 'pink' : 'blue';
+        let note = '';
+        if (req === net.hostTeam) {
+          net.guestTeam = otherTeam(net.hostTeam);
+          note = 'Rakip ' + teamName(req) + ' takımı seçti ama dolu, karşı takıma atıldı.';
+        } else net.guestTeam = req;
+        broadcastLobby(note);
+        return;
+      }
+      case 'ready':
+        if (net.role !== 'host' || !net.connected) return;
+        net.readyOpp = !!m.v;
+        broadcastLobby('');
+        tryStartOnline();
+        return;
+      case 'p': {                                   // misafir raketi
+        if (net.role !== 'host' || !running || m.mid !== net.mid || m.n <= net.paddleRx) return;
+        net.paddleRx = m.n;
+        const q = { x: W - m.x, y: (topY + botY) - m.y, r: paddleR };
+        clampPaddle(q, true);
+        pTop.tx = q.x; pTop.ty = q.y;
+        return;
+      }
+
+      /* host → misafir */
+      case 'lobby':
+        if (net.role !== 'guest') return;
+        clearTimeout(net.joinTimer);
+        net.connected = true;
+        net.hostTeam = m.hostTeam === 'pink' ? 'pink' : 'blue';
+        net.guestTeam = m.guestTeam === 'pink' ? 'pink' : 'blue';
+        pickTeam = net.guestTeam;
+        net.readyOpp = !!m.hr;
+        net.readyMe = !!m.gr;
+        if (m.maxGoals) winScoreSel.value = String(m.maxGoals);
+        refreshOnlineUI(m.note);
+        return;
+      case 'start':
+        if (net.role !== 'guest' || !net.connected) return;
+        net.mid = m.mid;
+        maxGoals = m.maxGoals || 7;
+        net.hostTeam = m.hostTeam; net.guestTeam = m.guestTeam;
+        net.readyMe = net.readyOpp = false;
+        syncTeams();
+        resetMatch();
+        applyTeamColors();
+        menuEl.style.display = 'none';
+        running = true;
+        return;
+      case 's': {                                    // snapshot
+        if (net.role !== 'guest' || !running || m.mid !== net.mid || m.n <= net.rxSeq) return;
+        net.rxSeq = m.n;
+        const rt = performance.now();
+        snaps.push({
+          rt, rc: m.rc,
+          px: W - m.px, py: (topY + botY) - m.py,
+          pvx: -m.pvx, pvy: -m.pvy,
+          hx: W - m.hx, hy: (topY + botY) - m.hy
+        });
+        if (snaps.length > 30) snaps.shift();
+        if (scoreBot !== m.st || scoreTop !== m.sb) { scoreBot = m.st; scoreTop = m.sb; updateScoreHUD(); }
+        if (m.ev) for (const e of m.ev) {
+          const ex = W - e[1], ey = (topY + botY) - e[2];
+          if (e[0] === 'h') {
+            addSparks(ex, ey, e[3] === 0 ? pTop.color : pBot.color, 6);
+            beep('hit', 330, 110, 0.06, 0.14, 'triangle', 75);
+          } else {
+            addSparks(ex, ey, '#29d8ff', 4);
+            beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
+          }
+        }
+        return;
+      }
+      case 'goal': {
+        if (net.role !== 'guest' || !running) return;
+        const meScored = !m.hostScored;
+        scoreBot = m.st; scoreTop = m.sb;
+        updateScoreHUD();
+        if (meScored) {
+          addSparks(puck.x, topY, pBot.color, 6);
+          beep('goal', 520, 880, 0.22, 0.16, 'triangle', 200);
+        } else {
+          addSparks(puck.x, botY, pTop.color, 6);
+          beep('goal', 320, 110, 0.24, 0.16, 'sawtooth', 200);
+        }
+        showBanner(m.over ? (meScored ? 'KAZANDIN!' : 'KAYBETTİN!') : (meScored ? 'GOL!' : 'RAKİP GOLÜ!'));
+        puck.trail = [];
+        if (m.over) {
+          running = false;
+          net.readyMe = net.readyOpp = false;
+          setTimeout(() => { if (!running) { menuEl.style.display = 'flex'; refreshOnlineUI(); } }, 1050);
+        }
+        return;
+      }
+
+      /* iki yön */
+      case 'menu':
+        if (!running) return;
+        running = false;
+        net.readyMe = net.readyOpp = false;
+        pointers.clear();
+        menuEl.style.display = 'flex';
+        if (net.role === 'host') broadcastLobby('Rakip maçtan çıktı.');
+        else refreshOnlineUI('Rakip maçtan çıktı.');
+        return;
+    }
+  }
+
+  /* ── Host: snapshot gönder ── */
+  function sendSnapshot() {
+    const ev = net.evq.length ? net.evq.splice(0) : undefined;
+    sendFast({
+      t: 's', mid: net.mid, n: net.sendSeq++, rc: net.rc,
+      px: r1(puck.x), py: r1(puck.y), pvx: r1(puck.vx), pvy: r1(puck.vy),
+      hx: r1(pBot.x), hy: r1(pBot.y),
+      sb: scoreBot, st: scoreTop, ev
+    });
+  }
+
+  /* ── Misafir: raketimi gönder ── */
+  function sendMyPaddle() {
+    sendFast({ t: 'p', mid: net.mid, n: net.sendSeq++, x: r1(pBot.x), y: r1(pBot.y) });
+  }
+
+  /* ── Misafir: snapshot'lardan yumuşak görüntü ── */
+  function applySnaps(now) {
+    const n = snaps.length;
+    if (!n) return;
+    const t = now - INTERP_MS;
+    let a = null, b = null;
+    for (let i = n - 1; i >= 0; i--) {
+      if (snaps[i].rt <= t) { a = snaps[i]; b = snaps[i + 1] || null; break; }
+    }
+    const setFrom = (s) => { puck.x = s.px; puck.y = s.py; puck.vx = s.pvx; puck.vy = s.pvy; pTop.x = s.hx; pTop.y = s.hy; };
+    if (!a) { setFrom(snaps[0]); return; }
+    if (!b) {                                     // veri geç kaldı: kısa süre tahmin et
+      const d = Math.min(0.12, (t - a.rt) / 1000);
+      puck.x = Math.max(leftX + puckR, Math.min(rightX - puckR, a.px + a.pvx * d));
+      puck.y = Math.max(topY + puckR, Math.min(botY - puckR, a.py + a.pvy * d));
+      puck.vx = a.pvx; puck.vy = a.pvy;
+      pTop.x = a.hx; pTop.y = a.hy;
+      return;
+    }
+    if (a.rc !== b.rc) { setFrom(t < b.rt ? a : b); return; }   // gol sonrası sıfırlanma: ışınlan
+    const k = (t - a.rt) / Math.max(1, b.rt - a.rt);
+    puck.x = a.px + (b.px - a.px) * k;
+    puck.y = a.py + (b.py - a.py) * k;
+    puck.vx = b.pvx; puck.vy = b.pvy;
+    pTop.x = a.hx + (b.hx - a.hx) * k;
+    pTop.y = a.hy + (b.hy - a.hy) * k;
+  }
+
+  /* ── UI olayları ── */
+  teamBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      myTeam = btn.dataset.team;
-      if (oppConnected && oppTeam === myTeam) {
-        oppTeam = myTeam === 'blue' ? 'pink' : 'blue';
+      const t = btn.dataset.team;
+      if (net.connected) {
+        if (t === myTeam) return;
+        // Takım dolu → rakip orada; oyuncu karşı takımda kalır
+        setNetStatus(teamName(t) + ' takımı dolu (rakip orada). Sen ' + teamName(myTeam) + ' takımında kalıyorsun.', 'warn');
+        return;
       }
-      updateTeamButtons();
-      sendTeamSelection();
-      if (oppConnected) {
-        setNetStatus('Sen: ' + (myTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ' · Rakip: ' + (oppTeam === 'blue' ? 'MAVİ' : 'PEMBE'));
-      }
+      pickTeam = t;
+      if (net.role === 'host') { net.hostTeam = t; net.guestTeam = otherTeam(t); }
+      else if (net.role === 'guest') { net.guestTeam = t; net.hostTeam = otherTeam(t); }
+      refreshOnlineUI();
     });
   });
 
-  function connectOnline(codeRaw) {
-    if (!window.Peer) {
-      setNetStatus('Online modülü yüklenemedi.');
-      return;
-    }
-    if (peer) {
-      try { peer.destroy(); } catch (_) {}
-      peer = null;
-      conn = null;
-    }
-    oppConnected = false;
-    applyTeamColors();
+  joinRoomBtn.addEventListener('click', () => joinRoom(roomInput.value));
+  winScoreSel.addEventListener('change', () => { if (mode === 'online' && net.role === 'host' && net.connected) broadcastLobby(''); });
 
-    const code = (codeRaw || 'GLOW1').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'GLOW1';
-    roomInput.value = code;
-    const hostId = 'glow-hockey-tr-' + code + '-host';
-    setNetStatus('Oda [' + code + '] kontrol ediliyor...');
-
-    const pHost = new Peer(hostId, { debug: 0 });
-    pHost.on('open', () => {
-      peer = pHost;
-      isHost = true;
-      setNetStatus('Oda [' + code + '] kuruldu. Rakibin aynı kodla girmesini bekle...');
-      pHost.on('connection', (c) => {
-        conn = c;
-        oppConnected = true;
-        applyTeamColors();
-        bindConn();
-        sendTeamSelection();
-        setNetStatus('Rakip odaya girdi! Takımını seçip OYNA\'ya bas.');
-      });
-    });
-    pHost.on('error', (err) => {
-      if (err.type === 'unavailable-id') {
-        try { pHost.destroy(); } catch (_) {}
-        const pClient = new Peer(undefined, { debug: 0 });
-        pClient.on('open', () => {
-          peer = pClient;
-          isHost = false;
-          const c = pClient.connect(hostId, { reliable: false });
-          conn = c;
-          bindConn();
-          setNetStatus('Oda [' + code + '] odasına bağlanılıyor...');
-        });
-        pClient.on('error', () => setNetStatus('Bağlantı kurulamadı.'));
-      } else {
-        setNetStatus('Bağlantı hatası: ' + err.type);
-      }
-    });
-  }
-
-  function bindConn() {
-    if (!conn) return;
-    conn.on('open', () => {
-      oppConnected = true;
-      if (oppTeam === myTeam) {
-        myTeam = oppTeam === 'blue' ? 'pink' : 'blue';
-        updateTeamButtons();
-      }
-      applyTeamColors();
-      sendTeamSelection();
-      setNetStatus('Rakip bağlı! Sen: ' + (myTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ' · Rakip: ' + (oppTeam === 'blue' ? 'MAVİ' : 'PEMBE'));
-    });
-    conn.on('data', (data) => {
-      if (!data || typeof data !== 'object') return;
-      if (data.type === 'team') {
-        oppConnected = true;
-        oppTeam = data.team === 'pink' ? 'pink' : 'blue';
-        if (oppTeam === myTeam) {
-          myTeam = oppTeam === 'blue' ? 'pink' : 'blue';
-          updateTeamButtons();
-        }
-        applyTeamColors();
-        setNetStatus('Rakip bağlı! Sen: ' + (myTeam === 'blue' ? 'MAVİ' : 'PEMBE') + ' · Rakip: ' + (oppTeam === 'blue' ? 'MAVİ' : 'PEMBE'));
-      } else if (data.type === 'paddle') {
-        // Opponent's bottom-relative paddle mirrored onto our top half
-        pTop.x = W - data.x;
-        pTop.y = (topY + botY) - data.y;
-        pTop.vx = -data.vx;
-        pTop.vy = -data.vy;
-      } else if (data.type === 'sync') {
-        // Apply score, opponent paddle, and puck state WITHOUT touching pBot (local player's paddle)
-        scoreBot = data.sMy;
-        scoreTop = data.sOpp;
-        updateScoreHUD();
-        pTop.x = W - data.oppX;
-        pTop.y = (topY + botY) - data.oppY;
-        puck.x = W - data.px;
-        puck.y = (topY + botY) - data.py;
-        puck.vx = -data.pvx;
-        puck.vy = -data.pvy;
-        if (data.banner) showBanner(data.banner);
-      } else if (data.type === 'start') {
-        maxGoals = data.maxGoals || 7;
-        resetMatch();
-        menuEl.style.display = 'none';
-        running = true;
-      }
-    });
-    conn.on('close', () => {
-      oppConnected = false;
-      applyTeamColors();
-      setNetStatus('Rakip ayrıldı.');
-    });
-  }
-
-  joinRoomBtn.addEventListener('click', () => connectOnline(roomInput.value));
-
+  /* ───────────── Fizik ───────────── */
   function collidePaddle(p, isTop) {
     const dx = puck.x - p.x;
     const dy = puck.y - p.y;
     const dist = Math.hypot(dx, dy);
     const minDist = p.r + puck.r;
-    if (dist < minDist) {
-      const nx = dist > 0.0001 ? dx / dist : 0;
-      const ny = dist > 0.0001 ? dy / dist : (isTop ? 1 : -1);
-      const overlap = minDist - dist + 2.5;
-      puck.x += nx * overlap;
-      puck.y += ny * overlap;
+    if (dist >= minDist) return;
 
-      if (puck.x - puck.r < leftX) puck.x = leftX + puck.r;
-      if (puck.x + puck.r > rightX) puck.x = rightX - puck.r;
+    const nx = dist > 0.0001 ? dx / dist : 0;
+    const ny = dist > 0.0001 ? dy / dist : (isTop ? 1 : -1);
+    const overlap = minDist - dist + 2.5;
+    puck.x += nx * overlap;
+    puck.y += ny * overlap;
 
-      const relVx = puck.vx - p.vx;
-      const relVy = puck.vy - p.vy;
-      const vn = relVx * nx + relVy * ny;
+    if (puck.x - puck.r < leftX) puck.x = leftX + puck.r;
+    if (puck.x + puck.r > rightX) puck.x = rightX - puck.r;
 
-      if (vn < 0) {
-        puck.vx -= 2 * vn * nx;
-        puck.vy -= 2 * vn * ny;
-      }
+    const relVx = puck.vx - p.vx;
+    const relVy = puck.vy - p.vy;
+    const vn = relVx * nx + relVy * ny;
+    if (vn < 0) {
+      puck.vx -= 2 * vn * nx;
+      puck.vy -= 2 * vn * ny;
+    }
 
-      const paddleToward = p.vx * nx + p.vy * ny;
-      const impulse = Math.max(260, Math.min(760, paddleToward * 0.95));
-      puck.vx += nx * impulse;
-      puck.vy += ny * impulse;
+    const paddleToward = p.vx * nx + p.vy * ny;
+    const impulse = Math.max(260, Math.min(760, paddleToward * 0.95));
+    puck.vx += nx * impulse;
+    puck.vy += ny * impulse;
 
-      const awayDot = puck.vx * nx + puck.vy * ny;
-      if (awayDot < 350) {
-        puck.vx += nx * (350 - awayDot);
-        puck.vy += ny * (350 - awayDot);
-      }
+    const awayDot = puck.vx * nx + puck.vy * ny;
+    if (awayDot < 350) {
+      puck.vx += nx * (350 - awayDot);
+      puck.vy += ny * (350 - awayDot);
+    }
 
-      const spd = Math.hypot(puck.vx, puck.vy);
-      const clampedSpd = Math.max(minPuckSpeed, Math.min(maxPuckSpeed, spd));
-      if (spd > 0.001) {
-        puck.vx = (puck.vx / spd) * clampedSpd;
-        puck.vy = (puck.vy / spd) * clampedSpd;
-      }
+    const spd = Math.hypot(puck.vx, puck.vy);
+    const clampedSpd = Math.max(minPuckSpeed, Math.min(maxPuckSpeed, spd));
+    if (spd > 0.001) {
+      puck.vx = (puck.vx / spd) * clampedSpd;
+      puck.vy = (puck.vy / spd) * clampedSpd;
+    }
 
-      addSparks(puck.x - nx * puck.r, puck.y - ny * puck.r, p.color, 6);
-      beep('hit', 240 + Math.min(420, clampedSpd * 0.25), 110, 0.06, 0.14, 'triangle', 75);
+    const sx = puck.x - nx * puck.r, sy = puck.y - ny * puck.r;
+    addSparks(sx, sy, p.color, 6);
+    pushEv('h', sx, sy, p === pBot ? 0 : 1);   // 0 = host raketi, 1 = misafir raketi
+    beep('hit', 240 + Math.min(420, clampedSpd * 0.25), 110, 0.06, 0.14, 'triangle', 75);
+  }
+
+  function wallHit(x, y, color) {
+    addSparks(x, y, color, 4);
+    pushEv('w', x, y, 0);
+    beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
+  }
+
+  function handleGoal(botScored) {
+    if (botScored) scoreBot++; else scoreTop++;
+    updateScoreHUD();
+    const won = (botScored ? scoreBot : scoreTop) >= maxGoals;
+
+    if (botScored) {
+      addSparks(puck.x, topY, pBot.color, 6);
+      beep('goal', 520, 880, 0.22, 0.16, 'triangle', 200);
+    } else {
+      addSparks(puck.x, botY, pTop.color, 6);
+      beep('goal', 320, 110, 0.24, 0.16, 'sawtooth', 200);
+    }
+
+    let msg;
+    if (mode === 'local') msg = won ? (botScored ? 'OYUNCU 1 KAZANDI!' : 'OYUNCU 2 KAZANDI!') : 'GOL!';
+    else if (botScored) msg = won ? 'KAZANDIN!' : 'GOL!';
+    else msg = won ? (mode === 'online' ? 'KAYBETTİN!' : 'KAYBETTİN!') : (mode === 'online' ? 'RAKİP GOLÜ!' : 'GOL!');
+    showBanner(msg);
+
+    if (mode === 'online') sendCtl({ t: 'goal', hostScored: botScored, sb: scoreBot, st: scoreTop, over: won });
+
+    if (won) {
+      running = false;
+      pointers.clear();
+      if (mode === 'online') net.readyMe = net.readyOpp = false;
+      setTimeout(() => { if (!running) { menuEl.style.display = 'flex'; refreshOnlineUI(); } }, 1050);
+    } else {
+      resetPuck(!botScored);
+      net.rc++;
+      freezeTimer = 0.55;
     }
   }
 
-  function advancePuck(dt, allowGoals) {
+  function advancePuck(dt) {
     const steps = 4;
     const subDt = dt / steps;
     for (let i = 0; i < steps; i++) {
@@ -570,71 +920,27 @@
       if (puck.x - puck.r < leftX) {
         puck.x = leftX + puck.r;
         puck.vx = Math.abs(puck.vx);
-        addSparks(leftX, puck.y, '#29d8ff', 4);
-        beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
+        wallHit(leftX, puck.y, '#29d8ff');
       } else if (puck.x + puck.r > rightX) {
         puck.x = rightX - puck.r;
         puck.vx = -Math.abs(puck.vx);
-        addSparks(rightX, puck.y, '#29d8ff', 4);
-        beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
+        wallHit(rightX, puck.y, '#29d8ff');
       }
 
       const inGoalMouth = puck.x > goalLeft + puck.r * 0.3 && puck.x < goalRight - puck.r * 0.3;
 
       if (puck.y - puck.r < topY) {
-        if (allowGoals && inGoalMouth) {
-          scoreBot++;
-          updateScoreHUD();
-          addSparks(puck.x, topY, '#29d8ff', 6);
-          beep('goal', 520, 880, 0.22, 0.16, 'triangle', 200);
-          const won = scoreBot >= maxGoals;
-          const msg = won ? 'KAZANDIN!' : 'GOL!';
-          showBanner(msg);
-          if (conn && conn.open) {
-            conn.send({ type: 'sync', sMy: scoreTop, sOpp: scoreBot, oppX: pBot.x, oppY: pBot.y, px: puck.x, py: puck.y, pvx: puck.vx, pvy: puck.vy, banner: msg });
-          }
-          if (won) {
-            running = false;
-            setTimeout(() => { menuEl.style.display = 'flex'; }, 1050);
-          } else {
-            resetPuck(false);
-            freezeTimer = 0.55;
-          }
-          return true;
-        } else {
-          puck.y = topY + puck.r;
-          puck.vy = Math.abs(puck.vy);
-          addSparks(puck.x, topY, '#ff3b7f', 4);
-          beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
-        }
+        if (inGoalMouth) { handleGoal(true); return true; }
+        puck.y = topY + puck.r;
+        puck.vy = Math.abs(puck.vy);
+        wallHit(puck.x, topY, '#ff3b7f');
       }
 
       if (puck.y + puck.r > botY) {
-        if (allowGoals && inGoalMouth) {
-          scoreTop++;
-          updateScoreHUD();
-          addSparks(puck.x, botY, '#ff3b7f', 6);
-          beep('goal', 320, 110, 0.24, 0.16, 'sawtooth', 200);
-          const won = scoreTop >= maxGoals;
-          const msg = won ? 'KAYBETTİN!' : 'RAKİP GOLÜ!';
-          showBanner(msg);
-          if (conn && conn.open) {
-            conn.send({ type: 'sync', sMy: scoreTop, sOpp: scoreBot, oppX: pBot.x, oppY: pBot.y, px: puck.x, py: puck.y, pvx: puck.vx, pvy: puck.vy, banner: msg });
-          }
-          if (won) {
-            running = false;
-            setTimeout(() => { menuEl.style.display = 'flex'; }, 1050);
-          } else {
-            resetPuck(true);
-            freezeTimer = 0.55;
-          }
-          return true;
-        } else {
-          puck.y = botY - puck.r;
-          puck.vy = -Math.abs(puck.vy);
-          addSparks(puck.x, botY, '#29d8ff', 4);
-          beep('wall', 400, 230, 0.04, 0.09, 'sine', 70);
-        }
+        if (inGoalMouth) { handleGoal(false); return true; }
+        puck.y = botY - puck.r;
+        puck.vy = -Math.abs(puck.vy);
+        wallHit(puck.x, botY, '#29d8ff');
       }
 
       collidePaddle(pBot, false);
@@ -657,7 +963,17 @@
     return false;
   }
 
+  // Host: misafir raketini hedefe doğru yumuşakça kaydır (titreme olmaz, hız düzgün hesaplanır)
+  function easeTopPaddle(dt) {
+    const k = 1 - Math.exp(-dt * 30);
+    pTop.x += (pTop.tx - pTop.x) * k;
+    pTop.y += (pTop.ty - pTop.y) * k;
+    clampPaddle(pTop, true);
+  }
+
   function stepPhysics(dt) {
+    if (mode === 'online') easeTopPaddle(dt);
+
     if (freezeTimer > 0) {
       freezeTimer -= dt;
       pBot.prevX = pBot.x; pBot.prevY = pBot.y;
@@ -665,27 +981,23 @@
       return;
     }
 
-    if (mode === 'bot') {
-      updateBot(dt);
-    }
+    if (mode === 'bot') updateBot(dt);
 
-    pBot.vx = (pBot.x - pBot.prevX) / Math.max(dt, 0.001);
-    pBot.vy = (pBot.y - pBot.prevY) / Math.max(dt, 0.001);
-    pBot.prevX = pBot.x;
-    pBot.prevY = pBot.y;
+    const d = Math.max(dt, 0.001);
+    pBot.vx = (pBot.x - pBot.prevX) / d;
+    pBot.vy = (pBot.y - pBot.prevY) / d;
+    pBot.prevX = pBot.x; pBot.prevY = pBot.y;
 
-    if (mode !== 'online' || isHost) {
-      pTop.vx = (pTop.x - pTop.prevX) / Math.max(dt, 0.001);
-      pTop.vy = (pTop.y - pTop.prevY) / Math.max(dt, 0.001);
-      pTop.prevX = pTop.x;
-      pTop.prevY = pTop.y;
-    }
+    pTop.vx = (pTop.x - pTop.prevX) / d;
+    pTop.vy = (pTop.y - pTop.prevY) / d;
+    pTop.prevX = pTop.x; pTop.prevY = pTop.y;
 
-    advancePuck(dt, true);
+    advancePuck(dt);
   }
 
+  /* ───────────── Çizim ───────────── */
   function drawGoalNet(isTop) {
-    const color = isTop ? '#ff3b7f' : '#29d8ff';
+    const color = isTop ? pTop.color : pBot.color;
     const yMouth = isTop ? topY : botY;
     const yBack = isTop ? topY - goalDepth : botY + goalDepth;
     const yTop = Math.min(yMouth, yBack);
@@ -771,12 +1083,12 @@
     ctx.arc(W * 0.5, midY, 9, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = '#ff3b7f77';
+    ctx.strokeStyle = pTop.color + '88';
     ctx.beginPath();
     ctx.arc(W * 0.5, topY, goalW * 0.52, 0, Math.PI);
     ctx.stroke();
 
-    ctx.strokeStyle = '#29d8ff77';
+    ctx.strokeStyle = pBot.color + '88';
     ctx.beginPath();
     ctx.arc(W * 0.5, botY, goalW * 0.52, Math.PI, Math.PI * 2);
     ctx.stroke();
@@ -810,10 +1122,7 @@
       sp.x += sp.vx * (1 / 60);
       sp.y += sp.vy * (1 / 60);
       sp.life -= 1 / 60;
-      if (sp.life <= 0) {
-        sparks.splice(i, 1);
-        continue;
-      }
+      if (sp.life <= 0) { sparks.splice(i, 1); continue; }
       ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
       ctx.fillStyle = sp.color;
       ctx.beginPath();
@@ -829,43 +1138,25 @@
     ctx.restore();
   }
 
-  let last = performance.now(), netTimer = 0;
+  /* ───────────── Ana döngü ───────────── */
+  let last = performance.now();
   function loop(now) {
     const dt = Math.min(0.033, (now - last) / 1000);
     last = now;
 
     if (running) {
-      if (mode === 'online' && !isHost) {
-        // Client updates own paddle (pBot) locally and predicts puck smoothly without overwriting pBot
-        pBot.vx = (pBot.x - pBot.prevX) / Math.max(dt, 0.001);
-        pBot.vy = (pBot.y - pBot.prevY) / Math.max(dt, 0.001);
-        pBot.prevX = pBot.x;
-        pBot.prevY = pBot.y;
-
-        advancePuck(dt, false);
-
-        netTimer += dt;
-        if (netTimer >= 0.045 && conn && conn.open) {
-          netTimer = 0;
-          conn.send({ type: 'paddle', x: pBot.x, y: pBot.y, vx: pBot.vx, vy: pBot.vy });
-        }
+      if (mode === 'online' && net.role === 'guest') {
+        // Misafir: fizik yok. Sadece raketi gönder, host'un görüntüsünü yumuşat.
+        net.sendAcc += dt;
+        if (net.sendAcc >= SEND_DT) { net.sendAcc = 0; sendMyPaddle(); }
+        applySnaps(now);
+        puck.trail.push({ x: puck.x, y: puck.y });
+        if (puck.trail.length > 10) puck.trail.shift();
       } else {
         stepPhysics(dt);
-        netTimer += dt;
-        if (mode === 'online' && isHost && netTimer >= 0.045 && conn && conn.open) {
-          netTimer = 0;
-          conn.send({
-            type: 'sync',
-            sMy: scoreTop,
-            sOpp: scoreBot,
-            oppX: pBot.x,
-            oppY: pBot.y,
-            px: puck.x,
-            py: puck.y,
-            pvx: puck.vx,
-            pvy: puck.vy,
-            banner: ''
-          });
+        if (mode === 'online' && net.role === 'host') {
+          net.sendAcc += dt;
+          if (net.sendAcc >= SEND_DT) { net.sendAcc = 0; sendSnapshot(); }
         }
       }
     }
@@ -874,34 +1165,60 @@
     requestAnimationFrame(loop);
   }
 
+  /* ───────────── Menü ───────────── */
   document.querySelectorAll('.modes .btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.modes .btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
+      const prev = mode;
       mode = btn.dataset.mode;
       botOpts.style.display = mode === 'bot' ? 'flex' : 'none';
       onlineBox.style.display = mode === 'online' ? 'grid' : 'none';
-      applyTeamColors();
-      if (mode === 'online' && !peer) connectOnline(roomInput.value);
+
+      if (prev === 'online' && mode !== 'online') {
+        leaveRoom();
+        setNetStatus('Aynı oda koduna giren kişiyle eşleşir.');
+      }
+      if (mode === 'online' && !net.peer) joinRoom(roomInput.value);
+      refreshOnlineUI();
     });
   });
 
   startBtn.addEventListener('click', () => {
+    if (mode === 'online') {
+      if (!net.connected) { setNetStatus('Önce rakibin odaya girmesini bekle.', 'warn'); return; }
+      net.readyMe = !net.readyMe;
+      if (net.role === 'host') {
+        broadcastLobby('');
+        tryStartOnline();
+      } else {
+        sendCtl({ t: 'ready', v: net.readyMe });
+        refreshOnlineUI();
+      }
+      return;
+    }
     maxGoals = parseInt(winScoreSel.value, 10) || 7;
     resetMatch();
     menuEl.style.display = 'none';
     running = true;
-    if (mode === 'online' && isHost && conn && conn.open) {
-      conn.send({ type: 'start', maxGoals });
-    }
   });
 
   menuBtn.addEventListener('click', () => {
+    if (mode === 'online' && running) {
+      sendCtl({ t: 'menu' });
+      net.readyMe = net.readyOpp = false;
+      if (net.role === 'host') broadcastLobby('');
+    }
     running = false;
+    pointers.clear();
     menuEl.style.display = 'flex';
+    refreshOnlineUI();
   });
 
+  window.addEventListener('beforeunload', () => { try { net.peer && net.peer.destroy(); } catch (_) {} });
+
   applyTeamColors();
+  refreshOnlineUI();
   resetPuck(true);
   updateScoreHUD();
   requestAnimationFrame(loop);
