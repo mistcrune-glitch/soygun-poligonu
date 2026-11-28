@@ -8,12 +8,12 @@
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
   html,body{width:100%;height:100%;overflow:hidden;background:#040711;color:#eef7ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none}
   canvas{display:block;width:100%;height:100%}
-  #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
   .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .score{font-size:clamp(26px,5vw,42px);font-weight:900;letter-spacing:2px;line-height:1}
+  .score{font-size:clamp(24px,4.5vw,38px);font-weight:900;letter-spacing:2px;line-height:1}
   .top-s{color:#ff4b6e;text-shadow:0 0 12px #ff4b6e,0 0 26px #ff1e56aa}
   .bot-s{color:#29d8ff;text-shadow:0 0 12px #29d8ff,0 0 26px #00a8ffaa}
-  .pill{pointer-events:auto;background:#081122cc;border:1px solid #29d8ff55;color:#cdefff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
+  .pill{pointer-events:auto;background:#081122cc;border:1px solid #29d8ff55;color:#cdefff;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
   .pill:active{transform:scale(.96)}
   #banner{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.85);pointer-events:none;opacity:0;font-size:clamp(34px,8vw,64px);font-weight:900;letter-spacing:4px;text-transform:uppercase;color:#fff;text-shadow:0 0 18px #29d8ff,0 0 42px #ff3b7f;transition:opacity .16s,transform .16s;text-align:center;white-space:nowrap}
   #banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
@@ -64,7 +64,7 @@
   <div class="card">
     <div>
       <h1>GLOW <span>HOCKEY</span></h1>
-      <p class="sub">Neon masa · Akıcı sekme ve şut fiziği</p>
+      <p class="sub">Neon masa · Dengeli hız ve tam kale görünümü</p>
     </div>
 
     <div class="modes">
@@ -126,7 +126,7 @@
   const joinRoomBtn = document.getElementById('joinRoomBtn');
   const netStatusEl = document.getElementById('netStatus');
 
-  const W = 540, H = 900;
+  const W = 540, H = 920;
   let dpr = 1, scale = 1, offX = 0, offY = 0;
 
   function resize() {
@@ -134,8 +134,9 @@
     const vw = window.innerWidth, vh = window.innerHeight;
     canvas.width = Math.floor(vw * dpr);
     canvas.height = Math.floor(vh * dpr);
-    const pad = 10;
-    scale = Math.min((vw - pad * 2) / W, (vh - pad * 2) / H);
+    const sidePad = 12;
+    const vertPad = 24;
+    scale = Math.min((vw - sidePad * 2) / W, (vh - vertPad * 2) / H);
     offX = (vw - W * scale) * 0.5;
     offY = (vh - H * scale) * 0.5;
   }
@@ -181,32 +182,35 @@
   let scoreTop = 0, scoreBot = 0;
   let freezeTimer = 0;
 
-  const pad = 28;
-  const leftX = pad, rightX = W - pad, topY = pad, botY = H - pad;
-  const midY = H * 0.5;
-  const goalW = 176;
+  // Extra top/bottom margin so both glowing goal boxes & nets are 100% visible
+  const leftX = 28, rightX = W - 28;
+  const topY = 58, botY = H - 64;
+  const midY = (topY + botY) * 0.5;
+  const goalW = 184;
+  const goalDepth = 34;
   const goalLeft = (W - goalW) * 0.5, goalRight = (W + goalW) * 0.5;
 
-  const paddleR = 46;
+  const paddleR = 45;
   const puckR = 23;
-  const minPuckSpeed = 480;
-  const maxPuckSpeed = 1950;
+  // Slightly slower, cleaner & more controllable pace
+  const minPuckSpeed = 390;
+  const maxPuckSpeed = 1480;
 
-  const pBot = { x: W * 0.5, y: H * 0.78, vx: 0, vy: 0, r: paddleR, color: '#29d8ff', glow: '#00b7ff' };
-  const pTop = { x: W * 0.5, y: H * 0.22, vx: 0, vy: 0, r: paddleR, color: '#ff3b7f', glow: '#ff1e56' };
+  const pBot = { x: W * 0.5, y: botY - 125, vx: 0, vy: 0, prevX: W * 0.5, prevY: botY - 125, r: paddleR, color: '#29d8ff', glow: '#00b7ff' };
+  const pTop = { x: W * 0.5, y: topY + 125, vx: 0, vy: 0, prevX: W * 0.5, prevY: topY + 125, r: paddleR, color: '#ff3b7f', glow: '#ff1e56' };
   const puck = { x: W * 0.5, y: midY, vx: 0, vy: 0, r: puckR, color: '#fff799', glow: '#ffd000', trail: [] };
   const sparks = [];
 
   function addSparks(x, y, color, count = 10) {
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 110 + Math.random() * 340;
+      const spd = 90 + Math.random() * 270;
       sparks.push({
         x, y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        life: 0.25 + Math.random() * 0.16,
-        maxLife: 0.42,
+        life: 0.24 + Math.random() * 0.16,
+        maxLife: 0.4,
         color
       });
     }
@@ -222,9 +226,9 @@
     puck.x = W * 0.5;
     puck.y = midY;
     puck.trail = [];
-    const spread = (Math.random() * 0.7 - 0.35);
+    const spread = (Math.random() * 0.65 - 0.325);
     const ang = spread + (serveTowardBot ? Math.PI * 0.5 : -Math.PI * 0.5);
-    const spd = 620;
+    const spd = 490;
     puck.vx = Math.cos(ang) * spd;
     puck.vy = Math.sin(ang) * spd;
   }
@@ -233,10 +237,10 @@
     scoreTop = 0;
     scoreBot = 0;
     updateScoreHUD();
-    pBot.x = W * 0.5; pBot.y = H * 0.78; pBot.vx = 0; pBot.vy = 0;
-    pTop.x = W * 0.5; pTop.y = H * 0.22; pTop.vx = 0; pTop.vy = 0;
+    pBot.x = pBot.prevX = W * 0.5; pBot.y = pBot.prevY = botY - 125; pBot.vx = 0; pBot.vy = 0;
+    pTop.x = pTop.prevX = W * 0.5; pTop.y = pTop.prevY = topY + 125; pTop.vx = 0; pTop.vy = 0;
     resetPuck(true);
-    freezeTimer = 0.25;
+    freezeTimer = 0.28;
   }
 
   function updateScoreHUD() {
@@ -247,12 +251,13 @@
 
   const pointers = new Map();
 
+  // Allow paddles to reach slightly across center line so pucks resting on the boundary can always be struck forward
   function clampPaddle(p, isTop) {
     p.x = Math.max(leftX + p.r, Math.min(rightX - p.r, p.x));
     if (isTop) {
-      p.y = Math.max(topY + p.r, Math.min(midY - p.r - 4, p.y));
+      p.y = Math.max(topY + p.r, Math.min(midY - p.r * 0.35, p.y));
     } else {
-      p.y = Math.max(midY + p.r + 4, Math.min(botY - p.r, p.y));
+      p.y = Math.max(midY + p.r * 0.35, Math.min(botY - p.r, p.y));
     }
   }
 
@@ -285,21 +290,21 @@
 
   function updateBot(dt) {
     const diff = diffSel.value;
-    const speed = diff === 'easy' ? 420 : diff === 'hard' ? 780 : 590;
-    const defendY = topY + pTop.r + 24;
+    const speed = diff === 'easy' ? 340 : diff === 'hard' ? 640 : 480;
+    const defendY = topY + pTop.r + 22;
     let tx = W * 0.5;
     let ty = defendY;
 
-    if (puck.y < midY + 70 && puck.vy < 240) {
+    if (puck.y < midY + 55 && puck.vy < 200) {
       tx = puck.x;
       if (puck.y < pTop.y) {
         ty = Math.max(topY + pTop.r, puck.y - 10);
-        tx = puck.x + (puck.x > W * 0.5 ? -42 : 42);
+        tx = puck.x + (puck.x > W * 0.5 ? -40 : 40);
       } else {
-        ty = Math.min(midY - pTop.r - 8, puck.y + 12);
+        ty = Math.min(midY - pTop.r * 0.4, puck.y + 10);
       }
     } else {
-      tx += Math.sin(performance.now() * 0.003) * 85;
+      tx += Math.sin(performance.now() * 0.0026) * 75;
     }
 
     const dx = tx - pTop.x;
@@ -307,13 +312,8 @@
     const dist = Math.hypot(dx, dy);
     if (dist > 1) {
       const step = Math.min(dist, speed * dt);
-      pTop.vx = (dx / dist) * (step / Math.max(dt, 0.001));
-      pTop.vy = (dy / dist) * (step / Math.max(dt, 0.001));
       pTop.x += (dx / dist) * step;
       pTop.y += (dy / dist) * step;
-    } else {
-      pTop.vx *= 0.85;
-      pTop.vy *= 0.85;
     }
     clampPaddle(pTop, true);
   }
@@ -376,7 +376,7 @@
       if (!data || typeof data !== 'object') return;
       if (data.type === 'paddle') {
         pTop.x = W - data.x;
-        pTop.y = H - data.y;
+        pTop.y = (topY + botY) - data.y;
         pTop.vx = -data.vx;
         pTop.vy = -data.vy;
       } else if (data.type === 'sync') {
@@ -397,43 +397,44 @@
 
   joinRoomBtn.addEventListener('click', () => connectOnline(roomInput.value));
 
-  // Crisp, snappy air-hockey bounce & shot impulse
-  function collidePaddle(p) {
+  // Crisp bounce & guaranteed forward launch even when puck sits near boundary/wall
+  function collidePaddle(p, isTop) {
     const dx = puck.x - p.x;
     const dy = puck.y - p.y;
     const dist = Math.hypot(dx, dy);
     const minDist = p.r + puck.r;
     if (dist < minDist) {
       const nx = dist > 0.0001 ? dx / dist : 0;
-      const ny = dist > 0.0001 ? dy / dist : (p === pBot ? -1 : 1);
-      const overlap = minDist - dist;
+      const ny = dist > 0.0001 ? dy / dist : (isTop ? 1 : -1);
+      const overlap = minDist - dist + 1.5;
       puck.x += nx * overlap;
       puck.y += ny * overlap;
+
+      // Keep puck inside side walls after separation
+      if (puck.x - puck.r < leftX) puck.x = leftX + puck.r;
+      if (puck.x + puck.r > rightX) puck.x = rightX - puck.r;
 
       const relVx = puck.vx - p.vx;
       const relVy = puck.vy - p.vy;
       const vn = relVx * nx + relVy * ny;
 
-      // Reflect puck velocity along normal with high restitution + paddle strike boost
-      const restitution = 1.02;
+      const restitution = 1.0;
       if (vn < 0) {
         puck.vx -= (1 + restitution) * vn * nx;
         puck.vy -= (1 + restitution) * vn * ny;
       }
 
-      // Add strong directional impulse when paddle is moving toward puck
+      // Transfer paddle swing velocity + minimum forward impulse so touching a boundary puck always sends it forward
       const paddleToward = p.vx * nx + p.vy * ny;
-      if (paddleToward > 0) {
-        const kick = Math.min(950, paddleToward * 1.15);
-        puck.vx += nx * kick;
-        puck.vy += ny * kick;
-      }
+      const impulse = Math.max(260, Math.min(760, paddleToward * 0.95));
+      puck.vx += nx * impulse;
+      puck.vy += ny * impulse;
 
-      // Ensure away from paddle
+      // Guarantee forward clearance away from paddle face
       const awayDot = puck.vx * nx + puck.vy * ny;
-      if (awayDot < 120) {
-        puck.vx += nx * (120 - awayDot);
-        puck.vy += ny * (120 - awayDot);
+      if (awayDot < 340) {
+        puck.vx += nx * (340 - awayDot);
+        puck.vy += ny * (340 - awayDot);
       }
 
       const spd = Math.hypot(puck.vx, puck.vy);
@@ -443,14 +444,16 @@
         puck.vy = (puck.vy / spd) * clampedSpd;
       }
 
-      addSparks(puck.x - nx * puck.r, puck.y - ny * puck.r, p.color, 14);
-      beep(260 + Math.min(520, clampedSpd * 0.28), 110, 0.065, 0.18, 'triangle');
+      addSparks(puck.x - nx * puck.r, puck.y - ny * puck.r, p.color, 12);
+      beep(240 + Math.min(440, clampedSpd * 0.26), 105, 0.065, 0.16, 'triangle');
     }
   }
 
   function stepPhysics(dt) {
     if (freezeTimer > 0) {
       freezeTimer -= dt;
+      pBot.prevX = pBot.x; pBot.prevY = pBot.y;
+      pTop.prevX = pTop.x; pTop.prevY = pTop.y;
       return;
     }
 
@@ -458,13 +461,17 @@
       updateBot(dt);
     }
 
-    const prevBotX = pBot.x, prevBotY = pBot.y;
-    const prevTopX = pTop.x, prevTopY = pTop.y;
-    pBot.vx = (pBot.x - prevBotX) / Math.max(dt, 0.001);
-    pBot.vy = (pBot.y - prevBotY) / Math.max(dt, 0.001);
-    if (mode !== 'bot') {
-      pTop.vx = (pTop.x - prevTopX) / Math.max(dt, 0.001);
-      pTop.vy = (pTop.y - prevTopY) / Math.max(dt, 0.001);
+    // Compute real frame velocity from previous position
+    pBot.vx = (pBot.x - pBot.prevX) / Math.max(dt, 0.001);
+    pBot.vy = (pBot.y - pBot.prevY) / Math.max(dt, 0.001);
+    pBot.prevX = pBot.x;
+    pBot.prevY = pBot.y;
+
+    if (mode !== 'online' || isHost) {
+      pTop.vx = (pTop.x - pTop.prevX) / Math.max(dt, 0.001);
+      pTop.vy = (pTop.y - pTop.prevY) / Math.max(dt, 0.001);
+      pTop.prevX = pTop.x;
+      pTop.prevY = pTop.y;
     }
 
     const steps = 6;
@@ -476,23 +483,23 @@
       if (puck.x - puck.r < leftX) {
         puck.x = leftX + puck.r;
         puck.vx = Math.abs(puck.vx);
-        addSparks(leftX, puck.y, '#29d8ff', 7);
-        beep(420, 240, 0.045, 0.11, 'sine');
+        addSparks(leftX, puck.y, '#29d8ff', 6);
+        beep(400, 230, 0.045, 0.1, 'sine');
       } else if (puck.x + puck.r > rightX) {
         puck.x = rightX - puck.r;
         puck.vx = -Math.abs(puck.vx);
-        addSparks(rightX, puck.y, '#29d8ff', 7);
-        beep(420, 240, 0.045, 0.11, 'sine');
+        addSparks(rightX, puck.y, '#29d8ff', 6);
+        beep(400, 230, 0.045, 0.1, 'sine');
       }
 
-      const inGoalMouth = puck.x > goalLeft + puck.r * 0.35 && puck.x < goalRight - puck.r * 0.35;
+      const inGoalMouth = puck.x > goalLeft + puck.r * 0.3 && puck.x < goalRight - puck.r * 0.3;
 
       if (puck.y - puck.r < topY) {
         if (inGoalMouth) {
           scoreBot++;
           updateScoreHUD();
-          addSparks(puck.x, topY, '#29d8ff', 26);
-          beep(540, 920, 0.24, 0.22, 'triangle');
+          addSparks(puck.x, topY, '#29d8ff', 24);
+          beep(520, 880, 0.24, 0.22, 'triangle');
           const won = scoreBot >= maxGoals;
           const msg = won ? 'KAZANDIN!' : 'GOL!';
           showBanner(msg);
@@ -508,8 +515,8 @@
         } else {
           puck.y = topY + puck.r;
           puck.vy = Math.abs(puck.vy);
-          addSparks(puck.x, topY, '#ff3b7f', 7);
-          beep(420, 240, 0.045, 0.11, 'sine');
+          addSparks(puck.x, topY, '#ff3b7f', 6);
+          beep(400, 230, 0.045, 0.1, 'sine');
         }
       }
 
@@ -517,7 +524,7 @@
         if (inGoalMouth) {
           scoreTop++;
           updateScoreHUD();
-          addSparks(puck.x, botY, '#ff3b7f', 26);
+          addSparks(puck.x, botY, '#ff3b7f', 24);
           beep(320, 110, 0.26, 0.22, 'sawtooth');
           const won = scoreTop >= maxGoals;
           const msg = won ? 'KAYBETTİN!' : 'RAKİP GOLÜ!';
@@ -534,35 +541,85 @@
         } else {
           puck.y = botY - puck.r;
           puck.vy = -Math.abs(puck.vy);
-          addSparks(puck.x, botY, '#29d8ff', 7);
-          beep(420, 240, 0.045, 0.11, 'sine');
+          addSparks(puck.x, botY, '#29d8ff', 6);
+          beep(400, 230, 0.045, 0.1, 'sine');
         }
       }
 
-      collidePaddle(pBot);
-      collidePaddle(pTop);
+      collidePaddle(pBot, false);
+      collidePaddle(pTop, true);
     }
 
-    // Very light air drag so shots stay fast & lively
-    const damp = Math.pow(0.9992, dt * 60);
+    const damp = Math.pow(0.9985, dt * 60);
     puck.vx *= damp;
     puck.vy *= damp;
 
     const curSpd = Math.hypot(puck.vx, puck.vy);
-    if (curSpd > 0.01 && curSpd < minPuckSpeed * 0.85) {
-      const boost = Math.min(minPuckSpeed, curSpd * 1.04) / curSpd;
+    if (curSpd > 0.01 && curSpd < minPuckSpeed) {
+      const boost = Math.min(minPuckSpeed, curSpd * 1.05) / curSpd;
       puck.vx *= boost;
       puck.vy *= boost;
     }
 
-    puck.trail.push({ x: puck.x, y: puck.y, a: 1 });
-    if (puck.trail.length > 20) puck.trail.shift();
+    puck.trail.push({ x: puck.x, y: puck.y });
+    if (puck.trail.length > 18) puck.trail.shift();
+  }
+
+  function drawGoalNet(isTop) {
+    const color = isTop ? '#ff3b7f' : '#29d8ff';
+    const glow = isTop ? '#ff1e56' : '#00b7ff';
+    const yMouth = isTop ? topY : botY;
+    const yBack = isTop ? topY - goalDepth : botY + goalDepth;
+    const yTop = Math.min(yMouth, yBack);
+    const h = Math.abs(yBack - yMouth);
+
+    ctx.save();
+    // Goal pocket background
+    const grad = ctx.createLinearGradient(0, yMouth, 0, yBack);
+    grad.addColorStop(0, isTop ? '#ff3b7f33' : '#29d8ff33');
+    grad.addColorStop(1, isTop ? '#ff3b7f08' : '#29d8ff08');
+    ctx.fillStyle = grad;
+    ctx.fillRect(goalLeft, yTop, goalW, h);
+
+    // Subtle net grid inside the goal pocket
+    ctx.strokeStyle = isTop ? '#ff3b7f44' : '#29d8ff44';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let x = goalLeft + 16; x < goalRight; x += 16) {
+      ctx.moveTo(x, yTop);
+      ctx.lineTo(x, yTop + h);
+    }
+    for (let y = yTop + 11; y < yTop + h; y += 11) {
+      ctx.moveTo(goalLeft, y);
+      ctx.lineTo(goalRight, y);
+    }
+    ctx.stroke();
+
+    // Glowing U-shaped goal frame
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(goalLeft, yMouth);
+    ctx.lineTo(goalLeft, yBack);
+    ctx.lineTo(goalRight, yBack);
+    ctx.lineTo(goalRight, yMouth);
+    ctx.stroke();
+
+    // Glowing goal posts
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(goalLeft, yMouth, 5.5, 0, Math.PI * 2);
+    ctx.arc(goalRight, yMouth, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   function drawGlowCircle(x, y, r, strokeColor, glowColor, fillColor) {
     ctx.save();
     ctx.shadowColor = glowColor;
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 20;
     ctx.lineWidth = 4;
     ctx.strokeStyle = strokeColor;
     ctx.fillStyle = fillColor || '#071124';
@@ -588,9 +645,15 @@
     ctx.translate(offX, offY);
     ctx.scale(scale, scale);
 
+    // Table surface
     ctx.fillStyle = '#060d1c';
     ctx.fillRect(leftX, topY, rightX - leftX, botY - topY);
 
+    // Draw both visible neon goals first
+    drawGoalNet(true);
+    drawGoalNet(false);
+
+    // Center line, center circle & creases
     ctx.save();
     ctx.shadowColor = '#1ec8ff';
     ctx.shadowBlur = 14;
@@ -603,14 +666,30 @@
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(W * 0.5, midY, 82, 0, Math.PI * 2);
+    ctx.arc(W * 0.5, midY, 80, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(W * 0.5, midY, 10, 0, Math.PI * 2);
+    ctx.arc(W * 0.5, midY, 9, 0, Math.PI * 2);
     ctx.fillStyle = '#29d8ff';
     ctx.fill();
 
+    // Goal crease arcs
+    ctx.strokeStyle = '#ff3b7f88';
+    ctx.shadowColor = '#ff3b7f';
+    ctx.beginPath();
+    ctx.arc(W * 0.5, topY, goalW * 0.52, 0, Math.PI);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#29d8ff88';
+    ctx.shadowColor = '#29d8ff';
+    ctx.beginPath();
+    ctx.arc(W * 0.5, botY, goalW * 0.52, Math.PI, Math.PI * 2);
+    ctx.stroke();
+
+    // Outer neon rink rails (open at goals)
+    ctx.shadowColor = '#1ec8ff';
+    ctx.strokeStyle = '#29d8ff';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(goalLeft, topY);
@@ -622,27 +701,14 @@
     ctx.lineTo(rightX, botY);
     ctx.lineTo(goalRight, botY);
     ctx.stroke();
-
-    ctx.shadowColor = '#ff3b7f';
-    ctx.strokeStyle = '#ff3b7f';
-    ctx.beginPath();
-    ctx.moveTo(goalLeft, topY);
-    ctx.lineTo(goalRight, topY);
-    ctx.stroke();
-
-    ctx.shadowColor = '#29d8ff';
-    ctx.strokeStyle = '#29d8ff';
-    ctx.beginPath();
-    ctx.moveTo(goalLeft, botY);
-    ctx.lineTo(goalRight, botY);
-    ctx.stroke();
     ctx.restore();
 
+    // Puck trail
     for (let i = 0; i < puck.trail.length; i++) {
       const tr = puck.trail[i];
       const ratio = (i + 1) / puck.trail.length;
       ctx.save();
-      ctx.globalAlpha = ratio * 0.36;
+      ctx.globalAlpha = ratio * 0.34;
       ctx.fillStyle = '#ffe66d';
       ctx.beginPath();
       ctx.arc(tr.x, tr.y, puck.r * ratio * 0.85, 0, Math.PI * 2);
@@ -650,6 +716,7 @@
       ctx.restore();
     }
 
+    // Sparks
     for (let i = sparks.length - 1; i >= 0; i--) {
       const sp = sparks[i];
       sp.x += sp.vx * (1 / 60);
@@ -684,15 +751,20 @@
 
     if (running) {
       if (mode === 'online' && !isHost) {
+        pBot.vx = (pBot.x - pBot.prevX) / Math.max(dt, 0.001);
+        pBot.vy = (pBot.y - pBot.prevY) / Math.max(dt, 0.001);
+        pBot.prevX = pBot.x;
+        pBot.prevY = pBot.y;
+
         if (remoteState) {
           pBot.x = W - remoteState.tx;
-          pBot.y = H - remoteState.ty;
+          pBot.y = (topY + botY) - remoteState.ty;
           pTop.x = W - remoteState.bx;
-          pTop.y = H - remoteState.by;
+          pTop.y = (topY + botY) - remoteState.by;
           puck.x = W - remoteState.px;
-          puck.y = H - remoteState.py;
-          puck.trail.push({ x: puck.x, y: puck.y, a: 1 });
-          if (puck.trail.length > 20) puck.trail.shift();
+          puck.y = (topY + botY) - remoteState.py;
+          puck.trail.push({ x: puck.x, y: puck.y });
+          if (puck.trail.length > 18) puck.trail.shift();
         }
         netTimer += dt;
         if (netTimer >= 0.03 && conn && conn.open) {
